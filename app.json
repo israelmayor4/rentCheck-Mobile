@@ -7,7 +7,8 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rentcheck.mobile"
     },
     "android": {
       "package": "com.rentcheck.mobile",
@@ -19,6 +20,7 @@
       },
       "predictiveBackGestureEnabled": false
     },
+    
     "web": {
       "favicon": "./assets/favicon.png"
     },
@@ -33,6 +35,9 @@
     },
     "updates": {
       "url": "https://u.expo.dev/4260666c-caa5-47ed-8330-7f768976cbc0"
-    }
+    },
+    "plugins": [
+      "expo-image"
+    ]
   }
 }

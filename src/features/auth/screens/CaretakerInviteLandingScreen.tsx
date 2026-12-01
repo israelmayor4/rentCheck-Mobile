@@ -5,8 +5,8 @@ import {
     StyleSheet,
     Text,
     View,
-    Image,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -75,7 +75,7 @@ export const CaretakerInviteLandingScreen: React.FC<Props> = ({
                         <Image
                             source={require('../../../../assets/images/RentCheckLogo.svg')}
                             style={styles.brandLogo}
-                            resizeMode="contain"
+                            contentFit="contain"
                             accessibilityLabel="RentCheck"
                         />
                     </View>

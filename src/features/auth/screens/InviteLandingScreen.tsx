@@ -5,8 +5,8 @@ import {
     StyleSheet,
     Text,
     View,
-    Image,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -34,7 +34,7 @@ export function InviteLandingScreen({ navigation, route }: Props) {
                             <Image
                                 source={require('../../../../assets/images/RentCheckLogo.svg')}
                                 style={styles.brandLogo}
-                                resizeMode="contain"
+                                contentFit="contain"
                                 accessibilityLabel="RentCheck"
                             />
                         </View>
@@ -68,6 +68,7 @@ export function InviteLandingScreen({ navigation, route }: Props) {
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, }}>
                             <Image
                                 source={require('../../../../assets/images/home.svg')}
+                                style={styles.icon}
                             />
                             <Text style={styles.propertyBadge}>Assigned Property</Text>
                         </View>
@@ -79,6 +80,7 @@ export function InviteLandingScreen({ navigation, route }: Props) {
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, }}>
                         <Image
                             source={require('../../../../assets/images/location.svg')}
+                            style={styles.icon}
                         />
                         <Text style={styles.addressText}>{invitation.propertyAddress}</Text>
                     </View>
@@ -102,6 +104,7 @@ export function InviteLandingScreen({ navigation, route }: Props) {
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2, }}>
                         <Image
                                 source={require('../../../../assets/images/tick.svg')}
+                                style={styles.icon}
                             />
                         <Text style={styles.infoBannerText}>
                         Your account is automatically configured as a{' '}
@@ -242,6 +245,10 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: 10,
+    },
+    icon: {
+        height: 16,
+        width: 16,
     },
     propertyBadge: {
         fontSize: 12,

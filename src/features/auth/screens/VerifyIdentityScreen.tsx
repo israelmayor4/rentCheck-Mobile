@@ -5,8 +5,8 @@ import {
     Text,
     TextInput,
     View,
-    Image,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthOnboardingStackParamList } from '../types/inviteOnboarding.types';
@@ -162,6 +162,7 @@ export function VerifyIdentityScreen({ navigation, route }: Props) {
 
                         <Image
                             source={require('../../../../assets/images/tick2.svg')}
+                            style={styles.icon}
                         />
                     </View>
 
@@ -311,4 +312,8 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '700',
     },
+    icon: {
+        height: 16,
+        width: 16,
+    }
 });

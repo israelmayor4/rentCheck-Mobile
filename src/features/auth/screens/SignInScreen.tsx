@@ -8,9 +8,9 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  Image,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -83,7 +83,7 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
                 <Image
                   source={require('../../../../assets/images/RentCheckLogo.svg')}
                   style={styles.brandLogo}
-                  resizeMode="contain"
+                  contentFit="contain"
                   accessibilityLabel="RentCheck"
                 />
               </View>
