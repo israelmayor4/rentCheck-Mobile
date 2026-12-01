@@ -149,7 +149,10 @@ export const VerifyCaretakerIdentityScreen: React.FC<Props> = ({
           </Pressable>
         </View>
 
-        {/* Verify CTA */}
+        
+      </View>
+
+      {/* Verify CTA */}
         <Pressable
           onPress={handleVerify}
           style={({ pressed }) => [
@@ -163,7 +166,6 @@ export const VerifyCaretakerIdentityScreen: React.FC<Props> = ({
           </Text>
           <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
         </Pressable>
-      </View>
     </SafeAreaView>
   );
 };
@@ -218,7 +220,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontFamily: 'Inter_500Medium',
     color: '#111827',
     marginBottom: 6,
   },
@@ -243,6 +245,8 @@ const styles = StyleSheet.create({
   otpBox: {
     flex: 1,
     height: 50,
+    width: 40,
+    textAlign: 'center',
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#D1D5DB',
@@ -259,7 +263,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     width: '100%',
-    marginBottom: 20,
   },
   resendText: {
     fontSize: 12,
@@ -280,6 +283,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    marginTop: 20
   },
   primaryButtonText: {
     color: '#FFFFFF',

@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Text, TextInput } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -12,6 +12,7 @@ import {
 } from '@expo-google-fonts/inter';
 import * as SplashScreen from 'expo-splash-screen';
 import { AuthOnboardingNavigator } from './src/features/auth/navigation/AuthOnboardingNavigator';
+import { CaretakerOnboardingNavigator } from './src/features/auth/navigation/CaretakerOnboardingNavigator';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -26,7 +27,7 @@ TextInputAny.defaultProps.style = [{ fontFamily: 'Inter_400Regular' }, TextInput
 const AppTheme = {
   ...DefaultTheme,
   fonts: {
-    light:{ fontFamily: 'Inter_300Light', fontWeight: '300' as const},
+    light: { fontFamily: 'Inter_300Light', fontWeight: '300' as const },
     regular: { fontFamily: 'Inter_400Regular', fontWeight: '400' as const },
     medium: { fontFamily: 'Inter_500Medium', fontWeight: '500' as const },
     bold: { fontFamily: 'Inter_600SemiBold', fontWeight: '600' as const },
@@ -35,6 +36,8 @@ const AppTheme = {
 };
 
 export default function App() {
+  const [flow, setFlow] = useState<'tenant' | 'caretaker'>('caretaker');
+
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -54,10 +57,80 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer theme={AppTheme}>
-        <StatusBar style="dark" />
-        <AuthOnboardingNavigator />
-      </NavigationContainer>
+      <View style={styles.root}>
+        <NavigationContainer key={flow} theme={AppTheme}>
+          <StatusBar style="dark" />
+          {flow === 'tenant' ? (
+            <AuthOnboardingNavigator />
+          ) : (
+            <CaretakerOnboardingNavigator />
+          )}
+        </NavigationContainer>
+
+        <View style={styles.devSwitcher}>
+          <Pressable
+            onPress={() => setFlow('tenant')}
+            style={[styles.pill, flow === 'tenant' && styles.pillActive]}
+          >
+            <Text
+              style={[
+                styles.pillText,
+                flow === 'tenant' && styles.pillTextActive,
+              ]}
+            >
+              Tenant
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setFlow('caretaker')}
+            style={[styles.pill, flow === 'caretaker' && styles.pillActive]}
+          >
+            <Text
+              style={[
+                styles.pillText,
+                flow === 'caretaker' && styles.pillTextActive,
+              ]}
+            >
+              Caretaker
+            </Text>
+          </Pressable>
+        </View>
+      </View>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  devSwitcher: {
+    position: 'absolute',
+    bottom: 24,
+    right: 16,
+    flexDirection: 'row',
+    backgroundColor: 'rgba(17, 24, 39, 0.88)',
+    borderRadius: 20,
+    padding: 4,
+    gap: 4,
+    zIndex: 999,
+  },
+  pill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+  },
+  pillActive: {
+    backgroundColor: '#1B6622',
+  },
+  pillText: {
+    color: '#D1D5DB',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  pillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+});

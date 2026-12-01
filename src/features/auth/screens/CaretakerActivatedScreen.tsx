@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: 'Inter_500Medium',
     color: '#111827',
     textAlign: 'center',
     marginBottom: 8,
