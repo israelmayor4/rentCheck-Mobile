@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  Image,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -79,10 +80,12 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
           <View style={styles.topHeader}>
             <View>
               <View style={styles.brandRow}>
-                <View style={styles.logoBadge}>
-                  <Ionicons name="home-outline" size={16} color="#1B7318" />
-                </View>
-                <Text style={styles.brandText}>RentCheck</Text>
+                <Image
+                  source={require('../../../../assets/images/RentCheckLogo.svg')}
+                  style={styles.brandLogo}
+                  resizeMode="contain"
+                  accessibilityLabel="RentCheck"
+                />
               </View>
               <Text style={styles.portalSubtitle}>Verified Tenant Portal</Text>
               {invitation && (
@@ -233,22 +236,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  logoBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    backgroundColor: '#DCFCE7',
-    alignItems: 'center',
+    height: 40,
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  brandText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#22C55E',
+  brandLogo: {
+    width: 110,
+    height: 100,
   },
   portalSubtitle: {
     fontSize: 11,
