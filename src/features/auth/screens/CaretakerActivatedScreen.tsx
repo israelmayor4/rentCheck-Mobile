@@ -17,7 +17,7 @@ type Props = NativeStackScreenProps<
   'CaretakerActivated'
 >;
 
-export const CaretakerActivatedScreen: React.FC<Props> = ({ route }) => {
+export const CaretakerActivatedScreen: React.FC<Props> = ({navigation, route }) => {
   const { invitation, profile } = route.params;
 
   const displayName = (
@@ -35,6 +35,11 @@ export const CaretakerActivatedScreen: React.FC<Props> = ({ route }) => {
       'Caretaker Workspace Ready',
       'Routing to Caretaker Dashboard next!',
     );
+
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'CaretakerDashboard' }],
+    });
   };
 
   return (

@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  DefaultTheme,
+  useNavigationContainerRef,
+} from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -35,8 +39,19 @@ const AppTheme = {
   },
 };
 
+const DASHBOARD_ROUTES = new Set([
+  'CaretakerDashboard',
+  'CaretakerHome',
+  'CaretakerProperties',
+  'CaretakerRequests',
+  'CaretakerMessages',
+  'CaretakerProfile',
+]);
+
 export default function App() {
   const [flow, setFlow] = useState<'tenant' | 'caretaker'>('caretaker');
+  const [currentRouteName, setCurrentRouteName] = useState<string | undefined>();
+  const navigationRef = useNavigationContainerRef<any>();
 
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
@@ -55,10 +70,23 @@ export default function App() {
     return null;
   }
 
+  const isDashboardActive =
+    currentRouteName !== undefined && DASHBOARD_ROUTES.has(currentRouteName);
+
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        <NavigationContainer key={flow} theme={AppTheme}>
+        <NavigationContainer
+          key={flow}
+          ref={navigationRef}
+          theme={AppTheme}
+          onReady={() => {
+            setCurrentRouteName(navigationRef.getCurrentRoute()?.name);
+          }}
+          onStateChange={() => {
+            setCurrentRouteName(navigationRef.getCurrentRoute()?.name);
+          }}
+        >
           <StatusBar style="dark" />
           {flow === 'tenant' ? (
             <AuthOnboardingNavigator />
@@ -67,35 +95,43 @@ export default function App() {
           )}
         </NavigationContainer>
 
-        <View style={styles.devSwitcher}>
-          <Pressable
-            onPress={() => setFlow('tenant')}
-            style={[styles.pill, flow === 'tenant' && styles.pillActive]}
-          >
-            <Text
-              style={[
-                styles.pillText,
-                flow === 'tenant' && styles.pillTextActive,
-              ]}
+        {!isDashboardActive && (
+          <View style={styles.devSwitcher}>
+            <Pressable
+              onPress={() => {
+                setCurrentRouteName(undefined);
+                setFlow('tenant');
+              }}
+              style={[styles.pill, flow === 'tenant' && styles.pillActive]}
             >
-              Tenant
-            </Text>
-          </Pressable>
+              <Text
+                style={[
+                  styles.pillText,
+                  flow === 'tenant' && styles.pillTextActive,
+                ]}
+              >
+                Tenant
+              </Text>
+            </Pressable>
 
-          <Pressable
-            onPress={() => setFlow('caretaker')}
-            style={[styles.pill, flow === 'caretaker' && styles.pillActive]}
-          >
-            <Text
-              style={[
-                styles.pillText,
-                flow === 'caretaker' && styles.pillTextActive,
-              ]}
+            <Pressable
+              onPress={() => {
+                setCurrentRouteName(undefined);
+                setFlow('caretaker');
+              }}
+              style={[styles.pill, flow === 'caretaker' && styles.pillActive]}
             >
-              Caretaker
-            </Text>
-          </Pressable>
-        </View>
+              <Text
+                style={[
+                  styles.pillText,
+                  flow === 'caretaker' && styles.pillTextActive,
+                ]}
+              >
+                Caretaker
+              </Text>
+            </Pressable>
+          </View>
+        )}
       </View>
     </SafeAreaProvider>
   );

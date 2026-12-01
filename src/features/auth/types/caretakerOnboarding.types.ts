@@ -44,4 +44,5 @@ export type CaretakerOnboardingStackParamList = {
     invitation: CaretakerInvitationDetails;
     profile?: CaretakerProfileFormData;
   };
+  CaretakerDashboard: undefined;
 };
