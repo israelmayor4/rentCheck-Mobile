@@ -1,0 +1,184 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { CaretakerPropertiesStackParamList } from '../types/caretaker.types';
+import { MOCK_TENANT_DIRECTORY } from '../data/caretakerProperties.mock';
+
+type Props = NativeStackScreenProps<
+  CaretakerPropertiesStackParamList,
+  'TenantDirectory'
+>;
+
+export const TenantDirectoryScreen: React.FC<Props> = ({ navigation }) => {
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredTenants = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return MOCK_TENANT_DIRECTORY;
+    return MOCK_TENANT_DIRECTORY.filter(
+      (t) =>
+        t.fullName.toLowerCase().includes(q) ||
+        t.unitAndProperty.toLowerCase().includes(q),
+    );
+  }, [searchQuery]);
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      {/* Top Bar */}
+      <View style={styles.topBar}>
+        <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Ionicons name="chevron-back" size={18} color="#111827" />
+        </Pressable>
+        <View>
+          <Text style={styles.screenTitle}>Tenant Directory</Text>
+          <Text style={styles.screenSub}>
+            Residents in your assigned properties
+          </Text>
+        </View>
+      </View>
+
+      {/* Search Input */}
+      <View style={styles.searchWrapper}>
+        <Ionicons name="search-outline" size={17} color="#9CA3AF" />
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search tenant name, unit, or property..."
+          placeholderTextColor="#9CA3AF"
+          style={styles.searchInput}
+        />
+      </View>
+
+      <FlatList
+        data={filteredTenants}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item }) => (
+          <Pressable
+            onPress={() =>
+              Alert.alert(
+                item.fullName,
+                `${item.unitAndProperty}\nPhone: ${item.phone}`,
+              )
+            }
+            style={styles.tenantCard}
+          >
+            <Image
+              source={{ uri: item.avatarUri }}
+              style={styles.avatar}
+              contentFit="cover"
+            />
+            <View style={styles.tenantInfo}>
+              <Text style={styles.tenantName}>{item.fullName}</Text>
+              <Text style={styles.tenantUnit}>{item.unitAndProperty}</Text>
+              <Text style={styles.tenantMoveIn}>{item.moveInLabel}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+          </Pressable>
+        )}
+      />
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: '#F3FAF4',
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  backBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  screenTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  screenSub: {
+    fontSize: 11,
+    color: '#6B7280',
+  },
+  searchWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 10,
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    height: 42,
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: '#111827',
+  },
+  listContent: {
+    padding: 16,
+    paddingBottom: 110,
+    gap: 10,
+  },
+  tenantCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    gap: 12,
+  },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+  },
+  tenantInfo: {
+    flex: 1,
+  },
+  tenantName: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  tenantUnit: {
+    fontSize: 11.5,
+    color: '#4B5563',
+    marginTop: 2,
+  },
+  tenantMoveIn: {
+    fontSize: 10.5,
+    color: '#9CA3AF',
+    marginTop: 2,
+  },
+});

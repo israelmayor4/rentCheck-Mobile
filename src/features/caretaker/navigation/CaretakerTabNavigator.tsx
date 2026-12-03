@@ -4,6 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { CaretakerTabParamList } from '../types/caretaker.types';
 import { CaretakerDashboardScreen } from '../screens/CaretakerDashboardScreen';
+import { CaretakerPropertiesNavigator } from './CaretakerPropertiesNavigator';
 
 const Tab = createBottomTabNavigator<CaretakerTabParamList>();
 
@@ -14,7 +15,6 @@ const PlaceholderTabScreen: React.FC<{ title: string }> = ({ title }) => (
   </View>
 );
 
-const PropertiesPlaceholder = () => <PlaceholderTabScreen title="Properties" />;
 const RequestsPlaceholder = () => <PlaceholderTabScreen title="Requests" />;
 const MessagesPlaceholder = () => <PlaceholderTabScreen title="Messages" />;
 const ProfilePlaceholder = () => <PlaceholderTabScreen title="Profile" />;
@@ -86,7 +86,7 @@ export const CaretakerTabNavigator: React.FC = () => {
       />
       <Tab.Screen
         name="CaretakerProperties"
-        component={PropertiesPlaceholder}
+        component={CaretakerPropertiesNavigator}
         options={{ tabBarLabel: 'Properties' }}
       />
       <Tab.Screen
@@ -111,23 +111,23 @@ export const CaretakerTabNavigator: React.FC = () => {
 const styles = StyleSheet.create({
   tabBar: {
     position: 'absolute',
-    left: 14,
-    right: 14,
     bottom: 16,
-    height: 66,
-    borderRadius: 16,
-    backgroundColor: '#0D3B22',
+    left: 16,
+    right: 16,
+    height: 68,
+    backgroundColor: '#0A3619',
+    borderRadius: 20,
     borderTopWidth: 0,
-    paddingBottom: 8,
+    paddingBottom: 10,
     paddingTop: 8,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
+    elevation: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '600',
   },
   badgeWrapper: {
@@ -137,29 +137,31 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -7,
-    backgroundColor: '#EF4444',
-    width: 15,
-    height: 15,
+    minWidth: 16,
+    height: 16,
     borderRadius: 8,
+    backgroundColor: '#22C55E',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 3,
   },
   unreadBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 9.5,
     fontWeight: '800',
+    color: '#FFFFFF',
   },
   placeholder: {
     flex: 1,
     backgroundColor: '#F3FAF4',
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 24,
   },
   placeholderTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#111827',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   placeholderSub: {
     fontSize: 13,
