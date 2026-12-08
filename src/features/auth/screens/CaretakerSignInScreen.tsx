@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CaretakerOnboardingStackParamList } from '../types/caretakerOnboarding.types';
+import { loginAccount } from '../../../services/auth.service';
+import { getAuthToken } from '../../../services/apiClient';
 
 type Props = NativeStackScreenProps<
   CaretakerOnboardingStackParamList,
@@ -29,8 +32,9 @@ export const CaretakerSignInScreen: React.FC<Props> = ({
   const [identifier, setIdentifier] = useState(invitation.caretakerEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSignInAndAccept = () => {
+  const handleSignInAndAccept = async () => {
     if (!identifier.trim() || !password.trim()) {
       Alert.alert(
         'Missing Details',
@@ -39,10 +43,46 @@ export const CaretakerSignInScreen: React.FC<Props> = ({
       return;
     }
 
-    navigation.navigate('CaretakerActivated', { invitation });
+    setSubmitting(true);
+    try {
+      const authRes = await loginAccount(identifier.trim(), password);
+
+      if (authRes.user?.role && authRes.user.role !== 'caretaker') {
+        Alert.alert(
+          'Role Mismatch',
+          `This account is registered as a ${authRes.user.role}, not a caretaker.`,
+        );
+        return;
+      }
+
+      navigation.navigate('CaretakerActivated', {
+        invitation: {
+          ...invitation,
+          caretakerFullName:
+            authRes.user?.fullName || invitation.caretakerFullName,
+          caretakerEmail: authRes.user?.email || invitation.caretakerEmail,
+          caretakerPhone: authRes.user?.phone || invitation.caretakerPhone,
+        },
+      });
+    } catch (error: any) {
+      Alert.alert(
+        'Sign In Failed',
+        error?.message || 'Invalid credentials. Please try again.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleBiometricSignIn = () => {
+  const handleBiometricSignIn = async () => {
+    const existingToken = await getAuthToken();
+    if (!existingToken) {
+      Alert.alert(
+        'Session Not Found',
+        'Please sign in once with your email and password to enable quick sign-in.',
+      );
+      return;
+    }
     navigation.navigate('CaretakerActivated', { invitation });
   };
 
@@ -81,6 +121,7 @@ export const CaretakerSignInScreen: React.FC<Props> = ({
               placeholderTextColor="#9CA3AF"
               autoCapitalize="none"
               keyboardType="email-address"
+              editable={!submitting}
               style={styles.input}
             />
 
@@ -92,6 +133,7 @@ export const CaretakerSignInScreen: React.FC<Props> = ({
                 placeholder="••••••••••••"
                 placeholderTextColor="#9CA3AF"
                 secureTextEntry={!showPassword}
+                editable={!submitting}
                 style={styles.passwordInput}
               />
               <Pressable
@@ -110,19 +152,25 @@ export const CaretakerSignInScreen: React.FC<Props> = ({
           {/* Actions */}
           <Pressable
             onPress={handleSignInAndAccept}
+            disabled={submitting}
             style={({ pressed }) => [
               styles.primaryButton,
-              pressed && styles.pressed,
+              (pressed || submitting) && styles.pressed,
             ]}
             accessibilityRole="button"
           >
-            <Text style={styles.primaryButtonText}>
-              Sign In & Accept Caretaker Invite
-            </Text>
+            {submitting ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.primaryButtonText}>
+                Sign In & Accept Caretaker Invite
+              </Text>
+            )}
           </Pressable>
 
           <Pressable
             onPress={handleBiometricSignIn}
+            disabled={submitting}
             style={({ pressed }) => [
               styles.biometricButton,
               pressed && styles.pressed,

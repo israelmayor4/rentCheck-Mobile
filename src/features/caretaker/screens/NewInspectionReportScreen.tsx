@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
@@ -10,12 +11,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
+  AssignedProperty,
   CaretakerPropertiesStackParamList,
   InspectionRating,
 } from '../types/caretaker.types';
-import { MOCK_ASSIGNED_PROPERTIES } from '../data/caretakerProperties.mock';
+import { getAssignedProperties } from '../services/caretaker.service';
+import { apiRequest } from '../../../services/apiClient';
 
 type Props = NativeStackScreenProps<
   CaretakerPropertiesStackParamList,
@@ -45,8 +49,14 @@ const INSPECTION_CATEGORIES: ChecklistCategory[] = [
     title: 'Electrical & Power Backup',
     icon: 'flash-outline',
     items: [
-      { id: 'e1', label: 'Main distribution board, earth leakage & changeover switch' },
-      { id: 'e2', label: 'Soundproof generator oil level, battery & diesel gauge' },
+      {
+        id: 'e1',
+        label: 'Main distribution board, earth leakage & changeover switch',
+      },
+      {
+        id: 'e2',
+        label: 'Soundproof generator oil level, battery & diesel gauge',
+      },
       { id: 'e3', label: 'Compound security floodlights & stairwell lighting' },
     ],
   },
@@ -56,7 +66,10 @@ const INSPECTION_CATEGORIES: ChecklistCategory[] = [
     icon: 'shield-outline',
     items: [
       { id: 's1', label: 'Perimeter fence, wire tension & main gate rollers' },
-      { id: 's2', label: 'Exterior wall paint, roof fascia & rainwater downpipes' },
+      {
+        id: 's2',
+        label: 'Exterior wall paint, roof fascia & rainwater downpipes',
+      },
       { id: 's3', label: 'Fire extinguisher pressure gauge & emergency signage' },
     ],
   },
@@ -72,11 +85,12 @@ export const NewInspectionReportScreen: React.FC<Props> = ({
   navigation,
   route,
 }) => {
-  const initialProperty =
-    MOCK_ASSIGNED_PROPERTIES.find((p) => p.id === route.params?.propertyId) ||
-    MOCK_ASSIGNED_PROPERTIES[0];
+  const [properties, setProperties] = useState<AssignedProperty[]>([]);
+  const [selectedProperty, setSelectedProperty] =
+    useState<AssignedProperty | null>(null);
+  const [loadingProperties, setLoadingProperties] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
-  const [selectedProperty, setSelectedProperty] = useState(initialProperty);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [ratings, setRatings] = useState<Record<string, InspectionRating>>({
     p1: 'Pass',
@@ -92,16 +106,102 @@ export const NewInspectionReportScreen: React.FC<Props> = ({
   const [photoCount, setPhotoCount] = useState(0);
   const [observations, setObservations] = useState('');
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setLoadingProperties(true);
+
+      getAssignedProperties()
+        .then((list) => {
+          if (!active) return;
+          setProperties(list);
+          const preselected =
+            list.find((p) => p.id === route.params?.propertyId) ||
+            list[0] ||
+            null;
+          setSelectedProperty(preselected);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLoadingProperties(false);
+        });
+
+      return () => {
+        active = false;
+      };
+    }, [route.params?.propertyId]),
+  );
+
   const handleSelectRating = (itemId: string, rating: InspectionRating) => {
     setRatings((prev) => ({ ...prev, [itemId]: rating }));
   };
 
-  const handleSubmitReport = () => {
-  navigation.navigate('RequestSubmitted', {
-    subtitle:
-      'Your inspection report has been submitted for landlord verification.',
-  });
-};
+const handleSubmitReport = async () => {
+    if (!selectedProperty) {
+      Alert.alert(
+        'No Property Selected',
+        'Please select an assigned property before submitting.',
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const flaggedItems: string[] = [];
+      let hasCritical = false;
+      let hasAttention = false;
+
+      for (const cat of INSPECTION_CATEGORIES) {
+        for (const item of cat.items) {
+          const rating = ratings[item.id] || 'Pass';
+          if (rating !== 'Pass') {
+            flaggedItems.push(`• [${rating}] ${item.label}`);
+            if (rating === 'Critical') hasCritical = true;
+            if (rating === 'Needs Attention') hasAttention = true;
+          }
+        }
+      }
+
+      const descriptionLines = [
+        flaggedItems.length > 0
+          ? `Flagged Items (${flaggedItems.length}):\n${flaggedItems.join('\n')}`
+          : 'All 9 checklist items passed inspection.',
+        `Photos Attached: ${photoCount}`,
+        observations.trim()
+          ? `Observations: ${observations.trim()}`
+          : 'Observations: Routine inspection completed.',
+      ];
+
+      const priority = hasCritical
+        ? 'urgent'
+        : hasAttention
+          ? 'high'
+          : 'normal';
+
+      await apiRequest('/maintenance', {
+        method: 'POST',
+        body: JSON.stringify({
+          propertyId: Number(selectedProperty.id),
+          title: `Property Inspection Report — ${selectedProperty.name}`,
+          description: descriptionLines.join('\n'),
+          category: 'Inspection',
+          priority,
+        }),
+      });
+
+      navigation.navigate('RequestSubmitted', {
+        subtitle:
+          'Your inspection report has been submitted for landlord verification.',
+      });
+    } catch (error: any) {
+      Alert.alert(
+        'Submission Error',
+        error?.message || 'Unable to submit inspection report right now.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -120,43 +220,51 @@ export const NewInspectionReportScreen: React.FC<Props> = ({
         {/* Property Selector Card */}
         <View style={styles.card}>
           <Text style={styles.cardUpperLabel}>SELECT ASSIGNED PROPERTY</Text>
-          <Pressable
-            onPress={() => setDropdownOpen((o) => !o)}
-            style={styles.dropdownTrigger}
-          >
-            <Text style={styles.dropdownValue}>{selectedProperty.name}</Text>
-            <Ionicons
-              name={dropdownOpen ? 'chevron-up' : 'chevron-down'}
-              size={18}
-              color="#6B7280"
-            />
-          </Pressable>
+          {loadingProperties ? (
+            <ActivityIndicator size="small" color="#16A34A" />
+          ) : (
+            <>
+              <Pressable
+                onPress={() => setDropdownOpen((o) => !o)}
+                style={styles.dropdownTrigger}
+              >
+                <Text style={styles.dropdownValue}>
+                  {selectedProperty?.name || 'No assigned properties'}
+                </Text>
+                <Ionicons
+                  name={dropdownOpen ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color="#6B7280"
+                />
+              </Pressable>
 
-          {dropdownOpen && (
-            <View style={styles.dropdownMenu}>
-              {MOCK_ASSIGNED_PROPERTIES.map((prop) => (
-                <Pressable
-                  key={prop.id}
-                  onPress={() => {
-                    setSelectedProperty(prop);
-                    setDropdownOpen(false);
-                  }}
-                  style={styles.dropdownOption}
-                >
-                  <Text
-                    style={[
-                      styles.dropdownOptionText,
-                      prop.id === selectedProperty.id && {
-                        color: '#16A34A',
-                        fontWeight: '700',
-                      },
-                    ]}
-                  >
-                    {prop.name}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+              {dropdownOpen && properties.length > 0 && (
+                <View style={styles.dropdownMenu}>
+                  {properties.map((prop) => (
+                    <Pressable
+                      key={prop.id}
+                      onPress={() => {
+                        setSelectedProperty(prop);
+                        setDropdownOpen(false);
+                      }}
+                      style={styles.dropdownOption}
+                    >
+                      <Text
+                        style={[
+                          styles.dropdownOptionText,
+                          prop.id === selectedProperty?.id && {
+                            color: '#16A34A',
+                            fontWeight: '700',
+                          },
+                        ]}
+                      >
+                        {prop.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </>
           )}
         </View>
 
@@ -191,10 +299,7 @@ export const NewInspectionReportScreen: React.FC<Props> = ({
                         <Pressable
                           key={option}
                           onPress={() => handleSelectRating(item.id, option)}
-                          style={[
-                            styles.ratingPill,
-                            active && activeStyle,
-                          ]}
+                          style={[styles.ratingPill, active && activeStyle]}
                         >
                           <Text
                             style={[
@@ -244,14 +349,25 @@ export const NewInspectionReportScreen: React.FC<Props> = ({
             multiline
             numberOfLines={4}
             textAlignVertical="top"
+            editable={!submitting}
             style={styles.observationInput}
           />
         </View>
 
         {/* Submit CTA */}
-        <Pressable onPress={handleSubmitReport} style={styles.submitBtn}>
-          <Ionicons name="send-outline" size={16} color="#FFFFFF" />
-          <Text style={styles.submitBtnText}>Submit Report to Landlord</Text>
+        <Pressable
+          onPress={handleSubmitReport}
+          disabled={submitting}
+          style={styles.submitBtn}
+        >
+          {submitting ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <>
+              <Ionicons name="send-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.submitBtnText}>Submit Report to Landlord</Text>
+            </>
+          )}
         </Pressable>
       </ScrollView>
     </SafeAreaView>

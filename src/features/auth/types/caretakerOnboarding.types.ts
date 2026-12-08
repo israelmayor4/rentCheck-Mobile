@@ -30,6 +30,7 @@ export interface CaretakerProfileFormData {
   password: string;
   confirmPassword: string;
   acceptedTerms: boolean;
+  devOtp?: string;
 }
 
 export type CaretakerOnboardingStackParamList = {

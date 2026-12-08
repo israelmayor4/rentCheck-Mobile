@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Alert,
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,32 +10,103 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CaretakerOnboardingStackParamList } from '../types/caretakerOnboarding.types';
+import {
+  CaretakerOnboardingStackParamList,
+  CaretakerPermission,
+} from '../types/caretakerOnboarding.types';
+import {
+  getAssignedProperties,
+  getCaretakerProfile,
+} from '../../caretaker/services/caretaker.service';
 
 type Props = NativeStackScreenProps<
   CaretakerOnboardingStackParamList,
   'CaretakerActivated'
 >;
 
-export const CaretakerActivatedScreen: React.FC<Props> = ({navigation, route }) => {
+export const CaretakerActivatedScreen: React.FC<Props> = ({
+  navigation,
+  route,
+}) => {
   const { invitation, profile } = route.params;
 
-  const displayName = (
-    profile?.fullName || invitation.caretakerFullName
-  ).split(' ')[0];
-
-  const totalUnits = invitation.assignedProperties.reduce(
-    (sum, item) => sum + item.unitsCount,
-    0,
+  const [loading, setLoading] = useState(true);
+  const [firstName, setFirstName] = useState(
+    (profile?.fullName || invitation.caretakerFullName).split(' ')[0],
+  );
+  const [propertyCount, setPropertyCount] = useState(
+    invitation.assignedProperties.length,
+  );
+  const [totalUnits, setTotalUnits] = useState(
+    invitation.assignedProperties.reduce(
+      (sum, item) => sum + item.unitsCount,
+      0,
+    ),
+  );
+  const [permissions, setPermissions] = useState<CaretakerPermission[]>(
+    invitation.grantedPermissions,
   );
 
-  const handleGoToDashboard = () => {
-    // Wire this to your CaretakerDashboard navigator once built
-    Alert.alert(
-      'Caretaker Workspace Ready',
-      'Routing to Caretaker Dashboard next!',
-    );
+useEffect(() => {
+    let mounted = true;
 
+    Promise.all([
+      getCaretakerProfile().catch(() => null),
+      getAssignedProperties().catch(() => null),
+    ])
+      .then(([rawMeRes, liveProps]) => {
+        if (!mounted) return;
+
+        const meRes = rawMeRes as {
+          user?: Record<string, any>;
+          routing?: { permissions?: string[] };
+        } | null;
+
+        const userObj = meRes?.user;
+        if (userObj?.firstName) {
+          setFirstName(String(userObj.firstName));
+        } else if (userObj?.fullName) {
+          setFirstName(String(userObj.fullName).split(' ')[0]);
+        }
+
+        if (liveProps && liveProps.length > 0) {
+          setPropertyCount(liveProps.length);
+          setTotalUnits(
+            liveProps.reduce((sum, p) => {
+              const propAny = p as Record<string, any>;
+              const count =
+                propAny.totalUnits ??
+                propAny.unitsCount ??
+                (Array.isArray(propAny.units) ? propAny.units.length : 0);
+              return sum + Number(count || 0);
+            }, 0),
+          );
+        }
+
+        const backendPerms = meRes?.routing?.permissions || [];
+        if (backendPerms.length > 0) {
+          const mapped: CaretakerPermission[] = [
+            'Tenant Directory',
+            'Property Viewing',
+            'Inspections',
+            'Resident Chat',
+          ];
+          if (backendPerms.includes('manage_maintenance')) {
+            mapped.unshift('Maintenance Ops');
+          }
+          setPermissions(mapped);
+        }
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleGoToDashboard = () => {
     navigation.reset({
       index: 0,
       routes: [{ name: 'CaretakerDashboard' }],
@@ -61,7 +132,7 @@ export const CaretakerActivatedScreen: React.FC<Props> = ({navigation, route }) 
         </View>
 
         {/* Headline */}
-        <Text style={styles.title}>You're All Set, {displayName}!</Text>
+        <Text style={styles.title}>You're All Set, {firstName}!</Text>
         <Text style={styles.subtitle}>
           Your RentCheck Caretaker account is now active and synchronized with{' '}
           <Text style={styles.inviterBold}>{invitation.inviterName}'s</Text>{' '}
@@ -70,6 +141,14 @@ export const CaretakerActivatedScreen: React.FC<Props> = ({navigation, route }) 
 
         {/* Summary Card */}
         <View style={styles.summaryCard}>
+          {loading && (
+            <ActivityIndicator
+              size="small"
+              color="#15803D"
+              style={{ marginBottom: 10 }}
+            />
+          )}
+
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Assigned Role</Text>
             <Text style={styles.summaryValueGreen}>{invitation.roleLabel}</Text>
@@ -78,8 +157,8 @@ export const CaretakerActivatedScreen: React.FC<Props> = ({navigation, route }) 
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Assigned Property</Text>
             <Text style={styles.summaryValueDark}>
-              {invitation.assignedProperties.length} Properties ({totalUnits}{' '}
-              Units)
+              {propertyCount} {propertyCount === 1 ? 'Property' : 'Properties'} (
+              {totalUnits} Units)
             </Text>
           </View>
 
@@ -87,7 +166,7 @@ export const CaretakerActivatedScreen: React.FC<Props> = ({navigation, route }) 
 
           <Text style={styles.permissionsLabel}>Active Permissions:</Text>
           <View style={styles.permissionsGrid}>
-            {invitation.grantedPermissions.map((perm) => (
+            {permissions.map((perm) => (
               <View key={perm} style={styles.permissionChip}>
                 <Ionicons name="checkmark" size={13} color="#15803D" />
                 <Text style={styles.permissionChipText}>{perm}</Text>

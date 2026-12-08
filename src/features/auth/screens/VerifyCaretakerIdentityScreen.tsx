@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   StyleSheet,
@@ -11,6 +12,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CaretakerOnboardingStackParamList } from '../types/caretakerOnboarding.types';
+import {
+  resendRegistrationOtp,
+  verifyRegistrationOtp,
+} from '../../../services/auth.service';
 
 type Props = NativeStackScreenProps<
   CaretakerOnboardingStackParamList,
@@ -27,7 +32,15 @@ export const VerifyCaretakerIdentityScreen: React.FC<Props> = ({
 
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''));
   const [secondsLeft, setSecondsLeft] = useState(30);
-  const inputRefs = useRef<Array<React.ComponentRef<typeof TextInput> | null>>([]);
+  const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [latestDevOtp, setLatestDevOtp] = useState<string | undefined>(
+    (profile as Record<string, any>)?.devOtp,
+  );
+
+  const inputRefs = useRef<Array<React.ComponentRef<typeof TextInput> | null>>(
+    [],
+  );
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -62,10 +75,36 @@ export const VerifyCaretakerIdentityScreen: React.FC<Props> = ({
   };
 
   const handleAutoFill = () => {
-    setDigits(['1', '2', '3', '4', '5', '6']);
+    const code =
+      latestDevOtp && latestDevOtp.length === CODE_LENGTH
+        ? latestDevOtp
+        : '123456';
+    setDigits(code.split(''));
   };
 
-  const handleVerify = () => {
+  const handleResend = async () => {
+    setResending(true);
+    try {
+      const res = await resendRegistrationOtp(profile.email);
+      if (res?.devOtp) {
+        setLatestDevOtp(res.devOtp);
+      }
+      setSecondsLeft(30);
+      Alert.alert(
+        'Code Sent',
+        `A new 6-digit verification code was sent to ${profile.email}.`,
+      );
+    } catch (error: any) {
+      Alert.alert(
+        'Resend Failed',
+        error?.message || 'Unable to resend verification code.',
+      );
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleVerify = async () => {
     const code = digits.join('');
     if (code.length < CODE_LENGTH) {
       Alert.alert(
@@ -75,10 +114,22 @@ export const VerifyCaretakerIdentityScreen: React.FC<Props> = ({
       return;
     }
 
-    navigation.navigate('CaretakerActivated', {
-      invitation,
-      profile,
-    });
+    setVerifying(true);
+    try {
+      await verifyRegistrationOtp(profile.email, code);
+
+      navigation.navigate('CaretakerActivated', {
+        invitation,
+        profile,
+      });
+    } catch (error: any) {
+      Alert.alert(
+        'Verification Failed',
+        error?.message || 'Invalid or expired verification code.',
+      );
+    } finally {
+      setVerifying(false);
+    }
   };
 
   return (
@@ -89,6 +140,7 @@ export const VerifyCaretakerIdentityScreen: React.FC<Props> = ({
           onPress={() => navigation.goBack()}
           style={styles.backButton}
           accessibilityRole="button"
+          disabled={verifying}
         >
           <Ionicons name="chevron-back" size={20} color="#111827" />
         </Pressable>
@@ -125,6 +177,7 @@ export const VerifyCaretakerIdentityScreen: React.FC<Props> = ({
               }
               keyboardType="number-pad"
               maxLength={1}
+              editable={!verifying}
               style={[styles.otpBox, digit ? styles.otpBoxFilled : null]}
               textAlign="center"
             />
@@ -134,38 +187,49 @@ export const VerifyCaretakerIdentityScreen: React.FC<Props> = ({
         {/* Resend & AutoFill */}
         <View style={styles.helperRow}>
           <Pressable
-            disabled={secondsLeft > 0}
-            onPress={() => setSecondsLeft(30)}
+            disabled={secondsLeft > 0 || resending}
+            onPress={handleResend}
           >
             <Text style={styles.resendText}>
-              {secondsLeft > 0
-                ? `Resend Code in 00:${String(secondsLeft).padStart(2, '0')}`
-                : 'Resend Code'}
+              {resending
+                ? 'Sending...'
+                : secondsLeft > 0
+                  ? `Resend Code in 00:${String(secondsLeft).padStart(2, '0')}`
+                  : 'Resend Code'}
             </Text>
           </Pressable>
 
-          <Pressable onPress={handleAutoFill}>
+          <Pressable onPress={handleAutoFill} disabled={verifying}>
             <Text style={styles.autoFillText}>AutoFill Code</Text>
           </Pressable>
         </View>
-
-        
       </View>
 
       {/* Verify CTA */}
-        <Pressable
-          onPress={handleVerify}
-          style={({ pressed }) => [
-            styles.primaryButton,
-            pressed && styles.pressed,
-          ]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.primaryButtonText}>
-            Verify & Activate Caretaker Access
-          </Text>
-          <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
-        </Pressable>
+      <Pressable
+        onPress={handleVerify}
+        disabled={verifying}
+        style={({ pressed }) => [
+          styles.primaryButton,
+          (pressed || verifying) && styles.pressed,
+        ]}
+        accessibilityRole="button"
+      >
+        {verifying ? (
+          <ActivityIndicator size="small" color="#FFFFFF" />
+        ) : (
+          <>
+            <Text style={styles.primaryButtonText}>
+              Verify & Activate Caretaker Access
+            </Text>
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={18}
+              color="#FFFFFF"
+            />
+          </>
+        )}
+      </Pressable>
     </SafeAreaView>
   );
 };

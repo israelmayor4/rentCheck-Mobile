@@ -1,129 +1,224 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
-    FlatList,
-    Pressable,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CaretakerPropertiesStackParamList } from '../types/caretaker.types';
-import { MOCK_ASSIGNED_PROPERTIES } from '../data/caretakerProperties.mock';
+import {
+  AssignedProperty,
+  CaretakerPropertiesStackParamList,
+} from '../types/caretaker.types';
+import { getAssignedProperties } from '../services/caretaker.service';
 
 type Props = NativeStackScreenProps<
-    CaretakerPropertiesStackParamList,
-    'AssignedPropertiesList'
+  CaretakerPropertiesStackParamList,
+  'AssignedPropertiesList'
 >;
 
 export const AssignedPropertiesScreen: React.FC<Props> = ({ navigation }) => {
-    return (
-        <View style={styles.screen}>
-            {/* Dark Green Header */}
-            <View style={styles.header}>
-                <SafeAreaView edges={['top']}>
-                    <View style={styles.headerRow}>
-                        <Pressable
-                            onPress={() => navigation.getParent()?.navigate('CaretakerHome')}
-                            style={styles.backBtn}
-                        >
-                            <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
-                        </Pressable>
+  const [properties, setProperties] = useState<AssignedProperty[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-                        <View style={styles.headerTextBox}>
-                            <Text style={styles.headerTitle}>Assigned Properties</Text>
-                            <Text style={styles.headerSubtitle}>
-                                Managed for Chief Babatunde Adeyemi
-                            </Text>
-                        </View>
+  const loadProperties = useCallback(async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
 
-                        <View style={styles.countPill}>
-                            <Text style={styles.countPillText}>
-                                {MOCK_ASSIGNED_PROPERTIES.length} Properties
-                            </Text>
-                        </View>
-                    </View>
-                </SafeAreaView>
+    try {
+      const data = await getAssignedProperties();
+      setProperties(data);
+    } catch (error: any) {
+      Alert.alert(
+        'Sync Error',
+        error?.message || 'Unable to load assigned properties.',
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadProperties(false);
+    }, [loadProperties]),
+  );
+
+  const portfolioLabel =
+    properties[0]?.landlordName &&
+    !properties[0].landlordName.startsWith('Landlord #')
+      ? `Managed for ${properties[0].landlordName}`
+      : 'Managed Property Portfolio';
+
+  return (
+    <View style={styles.screen}>
+      {/* Dark Green Header */}
+      <View style={styles.header}>
+        <SafeAreaView edges={['top']}>
+          <View style={styles.headerRow}>
+            <Pressable
+              onPress={() => navigation.getParent()?.navigate('CaretakerHome')}
+              style={styles.backBtn}
+            >
+              <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
+            </Pressable>
+
+            <View style={styles.headerTextBox}>
+              <Text style={styles.headerTitle}>Assigned Properties</Text>
+              <Text style={styles.headerSubtitle}>{portfolioLabel}</Text>
             </View>
 
-            <FlatList
-                data={MOCK_ASSIGNED_PROPERTIES}
-                keyExtractor={(item) => item.id}
-                contentContainerStyle={styles.listContent}
-                showsVerticalScrollIndicator={false}
-                renderItem={({ item }) => (
-                    <View style={styles.card}>
-                        {/* Property Hero Photo */}
-                        <View style={styles.imageWrapper}>
-                            <Image
-                                source={{ uri: item.imageUri }}
-                                style={styles.cardImage}
-                                contentFit="cover"
-                            />
-                            <View style={styles.imageScrim} />
+            <View style={styles.countPill}>
+              <Text style={styles.countPillText}>
+                {properties.length}{' '}
+                {properties.length === 1 ? 'Property' : 'Properties'}
+              </Text>
+            </View>
+          </View>
+        </SafeAreaView>
+      </View>
 
-                            {/* Top Badges */}
-                            <View style={styles.topBadgesRow}>
-                                <View style={styles.occupancyBadge}>
-                                    <Text style={styles.occupancyBadgeText}>
-                                        {item.occupancyLabel}
-                                    </Text>
-                                </View>
-                                <View style={styles.caretakerBadge}>
-                                    <Text style={styles.caretakerBadgeText}>Caretaker</Text>
-                                </View>
-                            </View>
-
-                            {/* Bottom Title Overlay */}
-                            <View style={styles.imageBottomText}>
-                                <Text style={styles.propertyTitle}>{item.name}</Text>
-                                <View style={styles.addressRow}>
-                                    <Ionicons name="location-outline" size={13} color="#86EFAC" />
-                                    <Text style={styles.addressText}>{item.address}</Text>
-                                </View>
-                            </View>
-                        </View>
-
-                        {/* Footer Action Strip */}
-                        <View style={styles.cardFooter}>
-                            <View style={styles.metaRow}>
-                                <Text style={styles.openTicketsText}>
-                                    {item.openTicketsCount} Open Tickets
-                                </Text>
-                                <Text style={styles.inspectedText}>
-                                    {item.lastInspectedLabel}
-                                </Text>
-                            </View>
-
-                            <View style={styles.actionButtonsRow}>
-                                <Pressable
-                                    onPress={() =>
-                                        navigation.navigate('NewInspectionReport', {
-                                            propertyId: item.id,
-                                        })
-                                    }
-                                    style={styles.inspectBtn}
-                                >
-                                    <Text style={styles.inspectBtnText}>Inspect</Text>
-                                </Pressable>
-
-                                <Pressable
-                                    onPress={() =>
-                                        navigation.navigate('PropertyDetails', { property: item })
-                                    }
-                                    style={styles.manageBtn}
-                                >
-                                    <Text style={styles.manageBtnText}>Manage</Text>
-                                </Pressable>
-                            </View>
-                        </View>
-                    </View>
-                )}
-            />
+      {loading && !refreshing ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator size="large" color="#16A34A" />
         </View>
-    );
+      ) : (
+        <FlatList
+          data={properties}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => loadProperties(true)}
+              tintColor="#16A34A"
+              colors={['#16A34A']}
+            />
+          }
+          ListEmptyComponent={
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: 14,
+                padding: 24,
+                alignItems: 'center',
+                borderWidth: 1,
+                borderColor: '#E5E7EB',
+              }}
+            >
+              <Ionicons name="business-outline" size={32} color="#16A34A" />
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: '700',
+                  color: '#111827',
+                  marginTop: 8,
+                }}
+              >
+                No Assigned Properties Yet
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: '#6B7280',
+                  textAlign: 'center',
+                  marginTop: 4,
+                }}
+              >
+                Properties assigned to your caretaker account will appear here.
+              </Text>
+            </View>
+          }
+          renderItem={({ item }) => (
+            <View style={styles.card}>
+              {/* Property Hero Photo */}
+              <View style={styles.imageWrapper}>
+                <Image
+                  source={{ uri: item.imageUri }}
+                  style={styles.cardImage}
+                  contentFit="cover"
+                />
+                <View style={styles.imageScrim} />
+
+                {/* Top Badges */}
+                <View style={styles.topBadgesRow}>
+                  <View style={styles.occupancyBadge}>
+                    <Text style={styles.occupancyBadgeText}>
+                      {item.occupancyLabel}
+                    </Text>
+                  </View>
+                  <View style={styles.caretakerBadge}>
+                    <Text style={styles.caretakerBadgeText}>Caretaker</Text>
+                  </View>
+                </View>
+
+                {/* Bottom Title Overlay */}
+                <View style={styles.imageBottomText}>
+                  <Text style={styles.propertyTitle}>{item.name}</Text>
+                  <View style={styles.addressRow}>
+                    <Ionicons
+                      name="location-outline"
+                      size={13}
+                      color="#86EFAC"
+                    />
+                    <Text style={styles.addressText}>{item.address}</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Footer Action Strip */}
+              <View style={styles.cardFooter}>
+                <View style={styles.metaRow}>
+                  <Text style={styles.openTicketsText}>
+                    {item.openTicketsCount} Open Tickets
+                  </Text>
+                  <Text style={styles.inspectedText}>
+                    {item.lastInspectedLabel}
+                  </Text>
+                </View>
+
+                <View style={styles.actionButtonsRow}>
+                  <Pressable
+                    onPress={() =>
+                      navigation.navigate('NewInspectionReport', {
+                        propertyId: item.id,
+                      })
+                    }
+                    style={styles.inspectBtn}
+                  >
+                    <Text style={styles.inspectBtnText}>Inspect</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() =>
+                      navigation.navigate('PropertyDetails', { property: item })
+                    }
+                    style={styles.manageBtn}
+                  >
+                    <Text style={styles.manageBtnText}>Manage</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          )}
+        />
+      )}
+    </View>
+  );
 };
 
 const styles = StyleSheet.create({

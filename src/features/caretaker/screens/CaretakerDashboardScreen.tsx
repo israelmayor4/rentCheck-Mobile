@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,56 +12,30 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import {
+  AssignedProperty,
+  CaretakerTabParamList,
   LandlordAnnouncement,
   MaintenanceActivityItem,
   TicketStatus,
 } from '../types/caretaker.types';
-import { MOCK_ASSIGNED_PROPERTIES } from '../data/caretakerProperties.mock';
+import {
+  getAssignedProperties,
+  getCaretakerProfile,
+} from '../services/caretaker.service';
+import { apiRequest } from '../../../services/apiClient';
 
-import { useNavigation } from '@react-navigation/native';
-import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { CaretakerTabParamList } from '../types/caretaker.types';
+const DEFAULT_AVATAR =
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop';
 
-
-
-const MOCK_ANNOUNCEMENT: LandlordAnnouncement = {
-  id: 'ann-1',
-  title: 'Diesel delivery scheduled for Lekki Gardens generator',
-  description:
-    'Chief Babatunde Adeyemi approved 2,000L AGO delivery. Please verify tank dipstick level before and after discharge',
-  timestampLabel: 'Friday . 08:00 AM',
+const getTimeGreeting = () => {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning,';
+  if (hour < 17) return 'Good afternoon,';
+  return 'Good evening,';
 };
-
-const MOCK_ACTIVITIES: MaintenanceActivityItem[] = [
-  {
-    id: 'act-1',
-    ticketCode: 'REQ-2048',
-    unitLabel: 'Unit 4B',
-    title: 'Master bedroom split AC leaking water & tripping DB breaker',
-    propertyName: 'Lekki Gardens Phase 4, Block B',
-    timestampLabel: 'Today, 08:15 AM',
-    status: 'Pending',
-  },
-  {
-    id: 'act-2',
-    ticketCode: 'REQ-2047',
-    unitLabel: 'Flat 301',
-    title: 'Master bedroom split AC leaking water & tripping DB breaker',
-    propertyName: 'Lekki Gardens Phase 4, Block B',
-    timestampLabel: 'Yesterday, 04:40 PM',
-    status: 'Acknowledged',
-  },
-  {
-    id: 'act-3',
-    ticketCode: 'REQ-2045',
-    unitLabel: 'Common Area / Gate',
-    title: 'Master bedroom split AC leaking water & tripping DB breaker',
-    propertyName: 'Lekki Gardens Phase 4, Block B',
-    timestampLabel: '20 Nov 2026',
-    status: 'In Progress',
-  },
-];
 
 const getStatusBadgeStyle = (status: TicketStatus) => {
   switch (status) {
@@ -75,14 +51,139 @@ const getStatusBadgeStyle = (status: TicketStatus) => {
 };
 
 export const CaretakerDashboardScreen: React.FC = () => {
-
   const tabNavigation =
-  useNavigation<BottomTabNavigationProp<CaretakerTabParamList>>();
+    useNavigation<BottomTabNavigationProp<CaretakerTabParamList>>();
+
+  const [caretakerName, setCaretakerName] = useState<string>('Caretaker');
+  const [properties, setProperties] = useState<AssignedProperty[]>([]);
+  const [announcement, setAnnouncement] =
+    useState<LandlordAnnouncement | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  const loadDashboardData = useCallback(async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+
+    try {
+      const [profileRes, assignedProps, noticesRes] = await Promise.all([
+        getCaretakerProfile().catch(() => null),
+        getAssignedProperties(),
+        apiRequest<{ notices?: any[] } | any[]>('/notices').catch(() => null),
+      ]);
+
+      const userObj = profileRes?.user as Record<string, any> | undefined;
+      if (userObj) {
+        const resolvedName =
+          userObj.fullName ||
+          [userObj.firstName, userObj.lastName].filter(Boolean).join(' ').trim();
+        if (resolvedName) {
+          setCaretakerName(resolvedName);
+        }
+      }
+
+      setProperties(assignedProps);
+
+      const noticeList = Array.isArray(noticesRes)
+        ? noticesRes
+        : (noticesRes?.notices ?? []);
+      if (noticeList.length > 0) {
+        const latest = noticeList[0];
+        const created = latest.created_at || latest.createdAt;
+        const formattedDate = created
+          ? new Date(created).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : 'Recent';
+
+        setAnnouncement({
+          id: String(latest.id),
+          title: latest.title ?? 'Property Notice',
+          description: latest.body ?? latest.message ?? '',
+          timestampLabel: formattedDate,
+        });
+      } else {
+        setAnnouncement(null);
+      }
+    } catch (error: any) {
+      Alert.alert(
+        'Dashboard Sync Error',
+        error?.message || 'Unable to load latest caretaker dashboard data.',
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadDashboardData(false);
+    }, [loadDashboardData]),
+  );
+
+  // Derived KPI & Maintenance Metrics from Live Properties
+  const totalAssignedProperties = properties.length;
+  const totalActiveTenants = properties.reduce(
+    (sum, p) => sum + (p.activeTenantsCount || 0),
+    0,
+  );
+
+  const allActivities: MaintenanceActivityItem[] = properties.flatMap(
+    (p) => p.tickets || [],
+  );
+
+  const pendingCount = allActivities.filter(
+    (t) => t.status === 'Pending',
+  ).length;
+  const activeTaskCount = allActivities.filter(
+    (t) => t.status === 'Acknowledged' || t.status === 'In Progress',
+  ).length;
+  const completedCount = allActivities.filter(
+    (t) => t.status === 'Completed',
+  ).length;
+
+  const primaryLandlordName =
+    properties[0]?.landlordName &&
+    !properties[0].landlordName.startsWith('Landlord #')
+      ? properties[0].landlordName
+      : 'Assigned Portfolio';
+
+  const handleReportIssuePress = () => {
+    if (properties.length === 0) {
+      Alert.alert(
+        'No Assigned Property',
+        'You do not have an assigned property yet to report an issue on.',
+      );
+      return;
+    }
+
+    tabNavigation.navigate('CaretakerProperties', {
+      screen: 'PropertyDetails',
+      initial: false,
+      params: { property: properties[0] },
+    });
+  };
+
   return (
     <View style={styles.screen}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadDashboardData(true)}
+            tintColor="#16A34A"
+            colors={['#16A34A']}
+          />
+        }
       >
         {/* Top Green Hero Header */}
         <View style={styles.heroContainer}>
@@ -92,16 +193,16 @@ export const CaretakerDashboardScreen: React.FC = () => {
               <View style={styles.profileLeft}>
                 <View style={styles.avatarRing}>
                   <Image
-                    source={{
-                      uri: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop',
-                    }}
+                    source={{ uri: DEFAULT_AVATAR }}
                     style={styles.avatar}
                   />
                 </View>
 
                 <View style={styles.greetingBox}>
                   <Text style={styles.greetingText}>
-                    Good evening,{'\n'}Tunde Bakare
+                    {getTimeGreeting()}
+                    {'\n'}
+                    {caretakerName}
                   </Text>
                   <View style={styles.rolePill}>
                     <Text style={styles.rolePillText}>Caretaker</Text>
@@ -111,7 +212,12 @@ export const CaretakerDashboardScreen: React.FC = () => {
 
               <Pressable
                 onPress={() =>
-                  Alert.alert('Notifications', 'No unread alerts right now.')
+                  Alert.alert(
+                    'Notifications',
+                    pendingCount > 0
+                      ? `You have ${pendingCount} pending maintenance request(s).`
+                      : 'No unread alerts right now.',
+                  )
                 }
                 style={styles.bellButton}
                 hitSlop={10}
@@ -121,7 +227,7 @@ export const CaretakerDashboardScreen: React.FC = () => {
                   size={22}
                   color="#FFFFFF"
                 />
-                <View style={styles.bellDot} />
+                {pendingCount > 0 && <View style={styles.bellDot} />}
               </Pressable>
             </View>
 
@@ -133,11 +239,9 @@ export const CaretakerDashboardScreen: React.FC = () => {
                   size={16}
                   color="#22C55E"
                 />
-                <Text style={styles.landlordLabel}>
-                  Landlord:{' '}
-                  <Text style={styles.landlordName}>
-                    Chief Babatunde Adeyemi
-                  </Text>
+                <Text style={styles.landlordLabel} numberOfLines={1}>
+                  Portfolio:{' '}
+                  <Text style={styles.landlordName}>{primaryLandlordName}</Text>
                 </Text>
               </View>
 
@@ -148,19 +252,29 @@ export const CaretakerDashboardScreen: React.FC = () => {
 
             {/* KPI Cards Wrapper */}
             <View style={styles.kpiOuterBox}>
-              <View style={styles.kpiCard}>
+              <Pressable
+                onPress={() => tabNavigation.navigate('CaretakerProperties')}
+                style={styles.kpiCard}
+              >
                 <View style={[styles.kpiIconBox, styles.kpiIconGreen]}>
-                  <Ionicons
-                    name="stats-chart"
-                    size={16}
-                    color="#16A34A"
-                  />
+                  <Ionicons name="stats-chart" size={16} color="#16A34A" />
                 </View>
-                <Text style={styles.kpiNumber}>3</Text>
+                <Text style={styles.kpiNumber}>
+                  {loading ? '—' : totalAssignedProperties}
+                </Text>
                 <Text style={styles.kpiLabel}>Assigned Properties</Text>
-              </View>
+              </Pressable>
 
-              <View style={styles.kpiCard}>
+              <Pressable
+                onPress={() =>
+                  tabNavigation.navigate('CaretakerProperties', {
+                    screen: 'TenantDirectory',
+                    initial: false,
+                    params: undefined,
+                  })
+                }
+                style={styles.kpiCard}
+              >
                 <View style={[styles.kpiIconBox, styles.kpiIconSlate]}>
                   <Ionicons
                     name="person-circle-outline"
@@ -168,41 +282,60 @@ export const CaretakerDashboardScreen: React.FC = () => {
                     color="#93C5FD"
                   />
                 </View>
-                <Text style={styles.kpiNumber}>6</Text>
+                <Text style={styles.kpiNumber}>
+                  {loading ? '—' : totalActiveTenants}
+                </Text>
                 <Text style={styles.kpiLabel}>Active Tenants</Text>
-              </View>
+              </Pressable>
             </View>
           </SafeAreaView>
         </View>
 
         {/* Body Content */}
         <View style={styles.bodyContainer}>
+          {loading && !refreshing && (
+            <View style={styles.loadingBanner}>
+              <ActivityIndicator size="small" color="#16A34A" />
+              <Text style={styles.loadingText}>
+                Syncing live property & maintenance data...
+              </Text>
+            </View>
+          )}
+
           {/* Maintenance Overview Card */}
           <View style={styles.overviewCard}>
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionTitleSmall}>Maintenance Overview</Text>
-              <Pressable onPress={() => Alert.alert('Maintenance', 'Opening all requests...')}>
+              <Pressable
+                onPress={() => tabNavigation.navigate('CaretakerMaintenance')}
+              >
                 <Text style={styles.viewAllLink}>View All</Text>
               </Pressable>
             </View>
 
             <View style={styles.overviewGrid}>
               <View style={[styles.statBox, styles.statPending]}>
-                <Text style={[styles.statCount, { color: '#D97706' }]}>1</Text>
+                <Text style={[styles.statCount, { color: '#D97706' }]}>
+                  {pendingCount}
+                </Text>
                 <Text style={[styles.statSub, { color: '#B45309' }]}>
                   Pending
                 </Text>
               </View>
 
               <View style={[styles.statBox, styles.statActive]}>
-                <Text style={[styles.statCount, { color: '#9333EA' }]}>3</Text>
+                <Text style={[styles.statCount, { color: '#9333EA' }]}>
+                  {activeTaskCount}
+                </Text>
                 <Text style={[styles.statSub, { color: '#7E22CE' }]}>
                   Active Task
                 </Text>
               </View>
 
               <View style={[styles.statBox, styles.statCompleted]}>
-                <Text style={[styles.statCount, { color: '#16A34A' }]}>27</Text>
+                <Text style={[styles.statCount, { color: '#16A34A' }]}>
+                  {completedCount}
+                </Text>
                 <Text style={[styles.statSub, { color: '#15803D' }]}>
                   Completed
                 </Text>
@@ -218,28 +351,30 @@ export const CaretakerDashboardScreen: React.FC = () => {
                 tabNavigation.navigate('CaretakerProperties', {
                   screen: 'NewInspectionReport',
                   initial: false,
-                  params: undefined,
+                  params: { propertyId: properties[0]?.id },
                 })
               }
               style={styles.quickActionCard}
             >
-              <View style={[styles.quickIconBox, { backgroundColor: '#DCFCE7' }]}>
-                <Ionicons name="document-text-outline" size={20} color="#16A34A" />
+              <View
+                style={[styles.quickIconBox, { backgroundColor: '#DCFCE7' }]}
+              >
+                <Ionicons
+                  name="document-text-outline"
+                  size={20}
+                  color="#16A34A"
+                />
               </View>
               <Text style={styles.quickActionLabel}>New Inspections</Text>
             </Pressable>
 
             <Pressable
-              onPress={() =>
-                tabNavigation.navigate('CaretakerProperties', {
-                  screen: 'PropertyDetails',
-                  initial: false,
-                  params: { property: MOCK_ASSIGNED_PROPERTIES[0] },
-                })
-              }
+              onPress={handleReportIssuePress}
               style={styles.quickActionCard}
             >
-              <View style={[styles.quickIconBox, { backgroundColor: '#FEF3C7' }]}>
+              <View
+                style={[styles.quickIconBox, { backgroundColor: '#FEF3C7' }]}
+              >
                 <Ionicons name="warning-outline" size={20} color="#D97706" />
               </View>
               <Text style={styles.quickActionLabel}>Report Issue</Text>
@@ -249,7 +384,9 @@ export const CaretakerDashboardScreen: React.FC = () => {
               onPress={() => tabNavigation.navigate('CaretakerMaintenance')}
               style={styles.quickActionCard}
             >
-              <View style={[styles.quickIconBox, { backgroundColor: '#F3E8FF' }]}>
+              <View
+                style={[styles.quickIconBox, { backgroundColor: '#F3E8FF' }]}
+              >
                 <Ionicons name="build-outline" size={20} color="#9333EA" />
               </View>
               <Text style={styles.quickActionLabel}>Log Update</Text>
@@ -257,83 +394,102 @@ export const CaretakerDashboardScreen: React.FC = () => {
           </View>
 
           {/* Landlord Announcement */}
-          <View style={styles.announcementCard}>
-            <Ionicons
-              name="megaphone-outline"
-              size={24}
-              color="#EA580C"
-              style={styles.announcementIcon}
-            />
-            <View style={styles.announcementContent}>
-              <View style={styles.announcementTopRow}>
-                <Text style={styles.announcementBadge}>
-                  Landlord Announcement
+          {announcement && (
+            <View style={styles.announcementCard}>
+              <Ionicons
+                name="megaphone-outline"
+                size={24}
+                color="#EA580C"
+                style={styles.announcementIcon}
+              />
+              <View style={styles.announcementContent}>
+                <View style={styles.announcementTopRow}>
+                  <Text style={styles.announcementBadge}>
+                    Landlord Announcement
+                  </Text>
+                  <Text style={styles.announcementTime}>
+                    {announcement.timestampLabel}
+                  </Text>
+                </View>
+                <Text style={styles.announcementTitle}>
+                  {announcement.title}
                 </Text>
-                <Text style={styles.announcementTime}>
-                  {MOCK_ANNOUNCEMENT.timestampLabel}
+                <Text style={styles.announcementDesc}>
+                  {announcement.description}
                 </Text>
               </View>
-              <Text style={styles.announcementTitle}>
-                {MOCK_ANNOUNCEMENT.title}
-              </Text>
-              <Text style={styles.announcementDesc}>
-                {MOCK_ANNOUNCEMENT.description}
-              </Text>
             </View>
-          </View>
+          )}
 
           {/* Recent Property Activities */}
           <View style={styles.activitiesHeaderRow}>
             <Text style={styles.sectionHeading}>
               Recent Property Activities
             </Text>
-            <Pressable onPress={() => Alert.alert('All Tickets', 'Viewing all maintenance tickets...')}>
+            <Pressable
+              onPress={() => tabNavigation.navigate('CaretakerMaintenance')}
+            >
               <Text style={styles.viewAllLink}>All Tickets</Text>
             </Pressable>
           </View>
 
-          {MOCK_ACTIVITIES.map((item) => {
-            const badge = getStatusBadgeStyle(item.status);
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() =>
-                  Alert.alert(item.ticketCode, `${item.unitLabel} — ${item.title}`)
-                }
-                style={styles.activityCard}
-              >
-                <View style={styles.activityTopRow}>
-                  <Text style={styles.ticketMeta}>
-                    {item.ticketCode} . {item.unitLabel}
-                  </Text>
+          {!loading && allActivities.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Ionicons
+                name="checkmark-done-circle-outline"
+                size={28}
+                color="#16A34A"
+              />
+              <Text style={styles.emptyTitle}>No recent maintenance activity</Text>
+              <Text style={styles.emptySub}>
+                Tickets logged across your assigned properties will appear here.
+              </Text>
+            </View>
+          ) : (
+            allActivities.slice(0, 5).map((item) => {
+              const badge = getStatusBadgeStyle(item.status);
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() => tabNavigation.navigate('CaretakerMaintenance')}
+                  style={styles.activityCard}
+                >
+                  <View style={styles.activityTopRow}>
+                    <Text style={styles.ticketMeta}>
+                      {item.ticketCode} . {item.unitLabel}
+                    </Text>
 
-                  <View
-                    style={[styles.statusChip, { backgroundColor: badge.bg }]}
-                  >
                     <View
-                      style={[styles.statusDot, { backgroundColor: badge.dot }]}
-                    />
-                    <Text
-                      style={[styles.statusChipText, { color: badge.text }]}
+                      style={[styles.statusChip, { backgroundColor: badge.bg }]}
                     >
-                      {item.status}
+                      <View
+                        style={[
+                          styles.statusDot,
+                          { backgroundColor: badge.dot },
+                        ]}
+                      />
+                      <Text
+                        style={[styles.statusChipText, { color: badge.text }]}
+                      >
+                        {item.status}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.activityTitle}>{item.title}</Text>
+
+                  <View style={styles.activityBottomRow}>
+                    <Text style={styles.activityProperty}>
+                      {item.propertyName}
+                    </Text>
+                    <Text style={styles.activityTime}>
+                      {item.timestampLabel}
                     </Text>
                   </View>
-                </View>
-
-                <Text style={styles.activityTitle}>{item.title}</Text>
-
-                <View style={styles.activityBottomRow}>
-                  <Text style={styles.activityProperty}>
-                    {item.propertyName}
-                  </Text>
-                  <Text style={styles.activityTime}>
-                    {item.timestampLabel}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
+                </Pressable>
+              );
+            })
+          )}
         </View>
       </ScrollView>
     </View>
@@ -499,6 +655,23 @@ const styles = StyleSheet.create({
   bodyContainer: {
     paddingHorizontal: 16,
     paddingTop: 14,
+  },
+  loadingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  loadingText: {
+    fontSize: 12,
+    color: '#065F46',
+    fontWeight: '500',
   },
   overviewCard: {
     backgroundColor: '#FFFFFF',
@@ -693,5 +866,24 @@ const styles = StyleSheet.create({
   activityTime: {
     fontSize: 11,
     color: '#6B7280',
+  },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  emptySub: {
+    fontSize: 11.5,
+    color: '#6B7280',
+    textAlign: 'center',
   },
 });

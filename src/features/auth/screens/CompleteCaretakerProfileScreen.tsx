@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
+    ActivityIndicator,
     Alert,
     KeyboardAvoidingView,
     Platform,
@@ -15,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CaretakerOnboardingStackParamList } from '../types/caretakerOnboarding.types';
+import { registerAccount } from '../../../services/auth.service';
 
 type Props = NativeStackScreenProps<
     CaretakerOnboardingStackParamList,
@@ -35,6 +37,7 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [acceptedTerms, setAcceptedTerms] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
 
     const strengthLevel = useMemo(() => {
         if (!password) return 0;
@@ -55,7 +58,7 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                     ? 'Weak'
                     : '';
 
-    const handleContinue = () => {
+    const handleContinue = async () => {
         if (!fullName.trim() || !email.trim() || !phoneNumber.trim()) {
             Alert.alert('Incomplete Profile', 'Please fill in all contact details.');
             return;
@@ -79,17 +82,42 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
             return;
         }
 
-        navigation.navigate('VerifyCaretakerIdentity', {
-            invitation,
-            profile: {
+        const inviteAny = invitation as Record<string, any>;
+        const resolvedInviteToken =
+            inviteAny.inviteToken || inviteAny.token || invitation.inviteCode;
+
+        setSubmitting(true);
+        try {
+            const result = await registerAccount({
                 fullName: fullName.trim(),
-                email: email.trim(),
-                phoneNumber: phoneNumber.trim(),
+                email: email.trim().toLowerCase(),
+                phone: phoneNumber.trim(),
                 password,
-                confirmPassword,
-                acceptedTerms,
-            },
-        });
+                role: 'caretaker',
+                inviteToken: invitation.inviteCode,
+            });
+
+            navigation.navigate('VerifyCaretakerIdentity', {
+                invitation,
+                profile: {
+                    fullName: fullName.trim(),
+                    email: email.trim().toLowerCase(),
+                    phoneNumber: phoneNumber.trim(),
+                    password,
+                    confirmPassword,
+                    acceptedTerms,
+                    devOtp: result.devOtp,
+                },
+            });
+        } catch (error: any) {
+            Alert.alert(
+                'Registration Failed',
+                error?.message ||
+                'Unable to create caretaker account. Please verify your invite.',
+            );
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     return (
@@ -109,6 +137,7 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                             onPress={() => navigation.goBack()}
                             style={styles.backButton}
                             accessibilityRole="button"
+                            disabled={submitting}
                         >
                             <Ionicons name="chevron-back" size={20} color="#111827" />
                         </Pressable>
@@ -121,7 +150,6 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                     </View>
 
                     {/* Linked Account Banner */}
-
                     <LinearGradient
                         colors={['#02281E', '#055C46']}
                         locations={[0.0789, 0.9211]}
@@ -137,7 +165,6 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                             </Text>
                         </View>
                         <Ionicons name="lock-closed-outline" size={18} color="#86EFAC" />
-
                     </LinearGradient>
 
                     {/* Form Card */}
@@ -147,6 +174,7 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                             value={fullName}
                             onChangeText={setFullName}
                             style={styles.input}
+                            editable={!submitting}
                         />
 
                         <Text style={styles.label}>Email Address</Text>
@@ -156,6 +184,7 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                             autoCapitalize="none"
                             keyboardType="email-address"
                             style={styles.input}
+                            editable={!submitting}
                         />
 
                         <Text style={styles.label}>Phone Number (+234)</Text>
@@ -164,6 +193,7 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                             onChangeText={setPhoneNumber}
                             keyboardType="phone-pad"
                             style={styles.input}
+                            editable={!submitting}
                         />
 
                         <Text style={styles.label}>Create Password</Text>
@@ -175,6 +205,7 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                                 placeholderTextColor="#9CA3AF"
                                 secureTextEntry={!showPassword}
                                 style={styles.passwordInput}
+                                editable={!submitting}
                             />
                             <Pressable onPress={() => setShowPassword((p) => !p)}>
                                 <Ionicons
@@ -210,6 +241,7 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                                 placeholderTextColor="#9CA3AF"
                                 secureTextEntry={!showConfirmPassword}
                                 style={styles.passwordInput}
+                                editable={!submitting}
                             />
                             <Pressable onPress={() => setShowConfirmPassword((p) => !p)}>
                                 <Ionicons
@@ -242,6 +274,7 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                     <Pressable
                         onPress={() => setAcceptedTerms((prev) => !prev)}
                         style={styles.termsRow}
+                        disabled={submitting}
                     >
                         <Ionicons
                             name={acceptedTerms ? 'checkbox' : 'square-outline'}
@@ -257,16 +290,23 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                     {/* Submit CTA */}
                     <Pressable
                         onPress={handleContinue}
+                        disabled={submitting}
                         style={({ pressed }) => [
                             styles.primaryButton,
-                            pressed && styles.pressed,
+                            (pressed || submitting) && styles.pressed,
                         ]}
                         accessibilityRole="button"
                     >
-                        <Text style={styles.primaryButtonText}>
-                            Continue to Verification
-                        </Text>
-                        <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+                        {submitting ? (
+                            <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                            <>
+                                <Text style={styles.primaryButtonText}>
+                                    Continue to Verification
+                                </Text>
+                                <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+                            </>
+                        )}
                     </Pressable>
                 </ScrollView>
             </KeyboardAvoidingView>

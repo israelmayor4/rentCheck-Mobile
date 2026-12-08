@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   FlatList,
   Modal,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -10,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import {
   CaretakerMaintenanceTicket,
@@ -17,7 +21,10 @@ import {
   MaintenanceTicketStatus,
   TicketPriority,
 } from '../types/caretaker.types';
-import { MOCK_CARETAKER_MAINTENANCE_TICKETS } from '../data/caretakerMaintenance.mock';
+import {
+  getMaintenanceTickets,
+  updateMaintenanceTicketStatus,
+} from '../services/caretaker.service';
 
 type Props = BottomTabScreenProps<
   CaretakerTabParamList,
@@ -73,11 +80,39 @@ const STATUS_OPTIONS: MaintenanceTicketStatus[] = [
 
 export const CaretakerMaintenanceScreen: React.FC<Props> = ({ navigation }) => {
   const [query, setQuery] = useState('');
-  const [tickets, setTickets] = useState<CaretakerMaintenanceTicket[]>(
-    MOCK_CARETAKER_MAINTENANCE_TICKETS,
-  );
+  const [tickets, setTickets] = useState<CaretakerMaintenanceTicket[]>([]);
   const [selectedTicket, setSelectedTicket] =
     useState<CaretakerMaintenanceTicket | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const loadTickets = useCallback(async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+
+    try {
+      const liveTickets = await getMaintenanceTickets();
+      setTickets(liveTickets);
+    } catch (error: any) {
+      Alert.alert(
+        'Sync Error',
+        error?.message || 'Unable to load maintenance tickets.',
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadTickets(false);
+    }, [loadTickets]),
+  );
 
   const filteredTickets = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -90,14 +125,25 @@ export const CaretakerMaintenanceScreen: React.FC<Props> = ({ navigation }) => {
     );
   }, [query, tickets]);
 
-  const handleUpdateStatus = (newStatus: MaintenanceTicketStatus) => {
-    if (!selectedTicket) return;
-    setTickets((prev) =>
-      prev.map((t) =>
-        t.id === selectedTicket.id ? { ...t, status: newStatus } : t,
-      ),
-    );
-    setSelectedTicket(null);
+  const handleUpdateStatus = async (newStatus: MaintenanceTicketStatus) => {
+    if (!selectedTicket || updatingStatus) return;
+
+    const ticketId = selectedTicket.id;
+    setUpdatingStatus(true);
+    try {
+      await updateMaintenanceTicketStatus(ticketId, newStatus);
+      setTickets((prev) =>
+        prev.map((t) => (t.id === ticketId ? { ...t, status: newStatus } : t)),
+      );
+      setSelectedTicket(null);
+    } catch (error: any) {
+      Alert.alert(
+        'Update Failed',
+        error?.message || 'Unable to update ticket status.',
+      );
+    } finally {
+      setUpdatingStatus(false);
+    }
   };
 
   return (
@@ -136,78 +182,146 @@ export const CaretakerMaintenanceScreen: React.FC<Props> = ({ navigation }) => {
         />
       </View>
 
-      <FlatList
-        data={filteredTickets}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => {
-          const priority = getPriorityStyle(item.priority);
-          const status = getStatusStyle(item.status);
-
-          return (
-            <Pressable
-              onPress={() => setSelectedTicket(item)}
-              style={styles.card}
+      {loading && !refreshing ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator size="large" color="#16A34A" />
+        </View>
+      ) : (
+        <FlatList
+          data={filteredTickets}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => loadTickets(true)}
+              tintColor="#16A34A"
+              colors={['#16A34A']}
+            />
+          }
+          ListEmptyComponent={
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: 14,
+                padding: 24,
+                alignItems: 'center',
+                borderWidth: 1,
+                borderColor: '#E5E7EB',
+              }}
             >
-              <View style={styles.badgesRow}>
-                <View
-                  style={[styles.priorityPill, { backgroundColor: priority.bg }]}
-                >
-                  {priority.icon ? (
-                    <Ionicons
-                      name={priority.icon}
-                      size={11}
-                      color={priority.text}
-                    />
-                  ) : (
-                    <View
-                      style={[
-                        styles.priorityDot,
-                        { backgroundColor: priority.dot! },
-                      ]}
-                    />
-                  )}
-                  <Text style={[styles.priorityText, { color: priority.text }]}>
-                    {item.priority}
+              <Ionicons
+                name="checkmark-done-circle-outline"
+                size={32}
+                color="#16A34A"
+              />
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: '700',
+                  color: '#111827',
+                  marginTop: 8,
+                }}
+              >
+                No Maintenance Tickets
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: '#6B7280',
+                  textAlign: 'center',
+                  marginTop: 4,
+                }}
+              >
+                Maintenance requests submitted across your properties will appear
+                here.
+              </Text>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const priority = getPriorityStyle(item.priority);
+            const status = getStatusStyle(item.status);
+
+            return (
+              <Pressable
+                onPress={() => setSelectedTicket(item)}
+                style={styles.card}
+              >
+                <View style={styles.badgesRow}>
+                  <View
+                    style={[
+                      styles.priorityPill,
+                      { backgroundColor: priority.bg },
+                    ]}
+                  >
+                    {priority.icon ? (
+                      <Ionicons
+                        name={priority.icon}
+                        size={11}
+                        color={priority.text}
+                      />
+                    ) : (
+                      <View
+                        style={[
+                          styles.priorityDot,
+                          { backgroundColor: priority.dot! },
+                        ]}
+                      />
+                    )}
+                    <Text
+                      style={[styles.priorityText, { color: priority.text }]}
+                    >
+                      {item.priority}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[styles.statusPill, { backgroundColor: status.bg }]}
+                  >
+                    <Text style={[styles.statusText, { color: status.text }]}>
+                      {item.status}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.issueTitle}>{item.title}</Text>
+
+                <View style={styles.locationRow}>
+                  <Ionicons name="business-outline" size={13} color="#16A34A" />
+                  <Text style={styles.locationText}>
+                    {item.propertyAndLocation}
                   </Text>
                 </View>
 
-                <View style={[styles.statusPill, { backgroundColor: status.bg }]}>
-                  <Text style={[styles.statusText, { color: status.text }]}>
-                    {item.status}
-                  </Text>
+                <View style={styles.footerRow}>
+                  <Text style={styles.footerMeta}>{item.submittedBy}</Text>
+                  <Text style={styles.footerMeta}>{item.dateLabel}</Text>
                 </View>
-              </View>
-
-              <Text style={styles.issueTitle}>{item.title}</Text>
-
-              <View style={styles.locationRow}>
-                <Ionicons name="business-outline" size={13} color="#16A34A" />
-                <Text style={styles.locationText}>
-                  {item.propertyAndLocation}
-                </Text>
-              </View>
-
-              <View style={styles.footerRow}>
-                <Text style={styles.footerMeta}>{item.submittedBy}</Text>
-                <Text style={styles.footerMeta}>{item.dateLabel}</Text>
-              </View>
-            </Pressable>
-          );
-        }}
-      />
+              </Pressable>
+            );
+          }}
+        />
+      )}
 
       {/* Ticket Detail & Status Modal */}
       <Modal
         visible={!!selectedTicket}
         transparent
         animationType="fade"
-        onRequestClose={() => setSelectedTicket(null)}
+        onRequestClose={() => {
+          if (!updatingStatus) {
+            setSelectedTicket(null);
+          }
+        }}
       >
         <Pressable
           style={styles.modalBackdrop}
-          onPress={() => setSelectedTicket(null)}
+          onPress={() => {
+            if (!updatingStatus) {
+              setSelectedTicket(null);
+            }
+          }}
         >
           <Pressable
             style={styles.modalCard}
@@ -277,33 +391,42 @@ export const CaretakerMaintenanceScreen: React.FC<Props> = ({ navigation }) => {
                 <Text style={styles.modalSectionLabel}>
                   Update Ticket Status
                 </Text>
-                <View style={styles.statusGrid}>
-                  {STATUS_OPTIONS.map((st) => {
-                    const active = selectedTicket.status === st;
-                    return (
-                      <Pressable
-                        key={st}
-                        onPress={() => handleUpdateStatus(st)}
-                        style={[
-                          styles.statusOptionBtn,
-                          active && styles.statusOptionActive,
-                        ]}
-                      >
-                        <Text
+                {updatingStatus ? (
+                  <ActivityIndicator
+                    size="small"
+                    color="#16A34A"
+                    style={{ marginVertical: 12 }}
+                  />
+                ) : (
+                  <View style={styles.statusGrid}>
+                    {STATUS_OPTIONS.map((st) => {
+                      const active = selectedTicket.status === st;
+                      return (
+                        <Pressable
+                          key={st}
+                          onPress={() => handleUpdateStatus(st)}
                           style={[
-                            styles.statusOptionText,
-                            active && styles.statusOptionTextActive,
+                            styles.statusOptionBtn,
+                            active && styles.statusOptionActive,
                           ]}
                         >
-                          {st}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                          <Text
+                            style={[
+                              styles.statusOptionText,
+                              active && styles.statusOptionTextActive,
+                            ]}
+                          >
+                            {st}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
 
                 <Pressable
                   onPress={() => setSelectedTicket(null)}
+                  disabled={updatingStatus}
                   style={styles.modalCloseBtn}
                 >
                   <Text style={styles.modalCloseText}>Close</Text>

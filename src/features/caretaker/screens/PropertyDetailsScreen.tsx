@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
+    ActivityIndicator,
     Alert,
     KeyboardAvoidingView,
     Modal,
@@ -14,11 +15,15 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
+    AssignedProperty,
     CaretakerPropertiesStackParamList,
     TicketStatus,
 } from '../types/caretaker.types';
+import { getAssignedProperties } from '../services/caretaker.service';
+import { apiRequest } from '../../../services/apiClient';
 
 type Props = NativeStackScreenProps<
     CaretakerPropertiesStackParamList,
@@ -36,23 +41,67 @@ export const PropertyDetailsScreen: React.FC<Props> = ({
     navigation,
     route,
 }) => {
-    const { property } = route.params;
-
+    const [property, setProperty] = useState<AssignedProperty>(
+        route.params.property,
+    );
     const [reportModalVisible, setReportModalVisible] = useState(false);
     const [issueTitle, setIssueTitle] = useState('');
     const [issueDescription, setIssueDescription] = useState('');
+    const [submittingIssue, setSubmittingIssue] = useState(false);
 
-    const handleSubmitIssue = () => {
+    useFocusEffect(
+        useCallback(() => {
+            let active = true;
+            getAssignedProperties()
+                .then((list) => {
+                    if (!active) return;
+                    const updated = list.find((p) => p.id === route.params.property.id);
+                    if (updated) {
+                        setProperty(updated);
+                    }
+                })
+                .catch(() => { });
+            return () => {
+                active = false;
+            };
+        }, [route.params.property.id]),
+    );
+
+    const handleSubmitIssue = async () => {
         if (!issueTitle.trim()) {
             Alert.alert('Missing Issue Title', 'Please enter a short issue title.');
             return;
         }
-        setReportModalVisible(false);
-        setIssueTitle('');
-        setIssueDescription('');
-        navigation.navigate('RequestSubmitted', {
-            subtitle: 'Your request has been submitted for landlord verification.',
-        });
+
+        setSubmittingIssue(true);
+        try {
+            await apiRequest('/maintenance', {
+                method: 'POST',
+                body: JSON.stringify({
+                    propertyId: Number(property.id),
+                    title: issueTitle.trim(),
+                    description:
+                        issueDescription.trim() ||
+                        `Facility issue reported on ${property.name} requiring landlord review.`,
+                    category: 'Facility Issue',
+                    priority: 'high',
+                }),
+            });
+
+            setReportModalVisible(false);
+            setIssueTitle('');
+            setIssueDescription('');
+            navigation.navigate('RequestSubmitted', {
+                subtitle: 'Your request has been submitted for landlord verification.',
+            });
+        } catch (error: any) {
+            Alert.alert(
+                'Submission Error',
+                error?.message || 'Unable to submit issue report right now.',
+            );
+        } finally {
+            setSubmittingIssue(false);
+        }
     };
 
     return (
@@ -185,10 +234,7 @@ export const PropertyDetailsScreen: React.FC<Props> = ({
 
                             <Pressable
                                 onPress={() =>
-                                    Alert.alert(
-                                        'Message Landlord',
-                                        `Opening chat with ${property.landlordName}...`,
-                                    )
+                                    navigation.getParent()?.navigate('CaretakerMessages')
                                 }
                                 style={styles.messageBtn}
                             >
@@ -246,7 +292,11 @@ export const PropertyDetailsScreen: React.FC<Props> = ({
                 visible={reportModalVisible}
                 transparent
                 animationType="slide"
-                onRequestClose={() => setReportModalVisible(false)}
+                onRequestClose={() => {
+                    if (!submittingIssue) {
+                        setReportModalVisible(false);
+                    }
+                }}
             >
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -257,6 +307,7 @@ export const PropertyDetailsScreen: React.FC<Props> = ({
                             <Text style={styles.modalTitle}>Report Property Issues</Text>
                             <Pressable
                                 onPress={() => setReportModalVisible(false)}
+                                disabled={submittingIssue}
                                 hitSlop={10}
                             >
                                 <Ionicons name="close" size={20} color="#6B7280" />
@@ -274,6 +325,7 @@ export const PropertyDetailsScreen: React.FC<Props> = ({
                             onChangeText={setIssueTitle}
                             placeholder="e.g., Central generator panel fault"
                             placeholderTextColor="#9CA3AF"
+                            editable={!submittingIssue}
                             style={styles.textInput}
                         />
 
@@ -288,13 +340,22 @@ export const PropertyDetailsScreen: React.FC<Props> = ({
                             multiline
                             numberOfLines={4}
                             textAlignVertical="top"
+                            editable={!submittingIssue}
                             style={[styles.textInput, styles.textArea]}
                         />
 
-                        <Pressable onPress={handleSubmitIssue} style={styles.submitModalBtn}>
-                            <Text style={styles.submitModalBtnText}>
-                                Submit & Notify Landlord
-                            </Text>
+                        <Pressable
+                            onPress={handleSubmitIssue}
+                            disabled={submittingIssue}
+                            style={styles.submitModalBtn}
+                        >
+                            {submittingIssue ? (
+                                <ActivityIndicator size="small" color="#FFFFFF" />
+                            ) : (
+                                <Text style={styles.submitModalBtnText}>
+                                    Submit & Notify Landlord
+                                </Text>
+                            )}
                         </Pressable>
                     </View>
                 </KeyboardAvoidingView>

@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   FlatList,
   Modal,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -11,33 +14,72 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   CaretakerPropertiesStackParamList,
   DirectoryTenant,
 } from '../types/caretaker.types';
-import { MOCK_TENANT_DIRECTORY } from '../data/caretakerProperties.mock';
+import {
+  getAssignedProperties,
+  getCaretakerTenantDirectory,
+} from '../services/caretaker.service';
 
 type Props = NativeStackScreenProps<
   CaretakerPropertiesStackParamList,
   'TenantDirectory'
 >;
 
-export const TenantDirectoryScreen: React.FC<Props> = ({ navigation }) => {
-  const [searchQuery, setSearchQuery] = useState('');
+export const TenantDirectoryScreen: React.FC<Props> = ({
+  navigation,
+  route,
+}) => {
+  const initialPropertyFilter = route.params?.propertyName ?? '';
+  const [searchQuery, setSearchQuery] = useState(initialPropertyFilter);
+  const [tenants, setTenants] = useState<DirectoryTenant[]>([]);
   const [selectedTenant, setSelectedTenant] = useState<DirectoryTenant | null>(
     null,
+  );
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadTenants = useCallback(async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+
+    try {
+      const assignedProps = await getAssignedProperties();
+      const liveTenants = await getCaretakerTenantDirectory(assignedProps);
+      setTenants(liveTenants);
+    } catch (error: any) {
+      Alert.alert(
+        'Sync Error',
+        error?.message || 'Unable to load tenant directory.',
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadTenants(false);
+    }, [loadTenants]),
   );
 
   const filteredTenants = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return MOCK_TENANT_DIRECTORY;
-    return MOCK_TENANT_DIRECTORY.filter(
+    if (!q) return tenants;
+    return tenants.filter(
       (t) =>
         t.fullName.toLowerCase().includes(q) ||
         t.unitAndProperty.toLowerCase().includes(q),
     );
-  }, [searchQuery]);
+  }, [searchQuery, tenants]);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -64,32 +106,86 @@ export const TenantDirectoryScreen: React.FC<Props> = ({ navigation }) => {
           placeholderTextColor="#9CA3AF"
           style={styles.searchInput}
         />
-      </View>
-
-      <FlatList
-        data={filteredTenants}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => (
-          <Pressable
-            onPress={() => setSelectedTenant(item)}
-            style={styles.tenantCard}
-          >
-            <Image
-              source={{ uri: item.avatarUri }}
-              style={styles.avatar}
-              contentFit="cover"
-            />
-            <View style={styles.tenantInfo}>
-              <Text style={styles.tenantName}>{item.fullName}</Text>
-              <Text style={styles.tenantUnit}>{item.unitAndProperty}</Text>
-              <Text style={styles.tenantMoveIn}>{item.moveInLabel}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+        {searchQuery.length > 0 && (
+          <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+            <Ionicons name="close-circle" size={17} color="#9CA3AF" />
           </Pressable>
         )}
-      />
+      </View>
+
+      {loading && !refreshing ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator size="large" color="#16A34A" />
+        </View>
+      ) : (
+        <FlatList
+          data={filteredTenants}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => loadTenants(true)}
+              tintColor="#16A34A"
+              colors={['#16A34A']}
+            />
+          }
+          ListEmptyComponent={
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: 14,
+                padding: 24,
+                alignItems: 'center',
+                borderWidth: 1,
+                borderColor: '#E5E7EB',
+              }}
+            >
+              <Ionicons name="people-outline" size={32} color="#16A34A" />
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: '700',
+                  color: '#111827',
+                  marginTop: 8,
+                }}
+              >
+                No Active Tenants Found
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: '#6B7280',
+                  textAlign: 'center',
+                  marginTop: 4,
+                }}
+              >
+                Active tenants assigned to units in your properties will appear
+                here.
+              </Text>
+            </View>
+          }
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() => setSelectedTenant(item)}
+              style={styles.tenantCard}
+            >
+              <Image
+                source={{ uri: item.avatarUri }}
+                style={styles.avatar}
+                contentFit="cover"
+              />
+              <View style={styles.tenantInfo}>
+                <Text style={styles.tenantName}>{item.fullName}</Text>
+                <Text style={styles.tenantUnit}>{item.unitAndProperty}</Text>
+                <Text style={styles.tenantMoveIn}>{item.moveInLabel}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+            </Pressable>
+          )}
+        />
+      )}
 
       {/* Resident Detail Modal */}
       <Modal
