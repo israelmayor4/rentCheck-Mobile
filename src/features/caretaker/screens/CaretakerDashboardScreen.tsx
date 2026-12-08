@@ -15,6 +15,13 @@ import {
   MaintenanceActivityItem,
   TicketStatus,
 } from '../types/caretaker.types';
+import { MOCK_ASSIGNED_PROPERTIES } from '../data/caretakerProperties.mock';
+
+import { useNavigation } from '@react-navigation/native';
+import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { CaretakerTabParamList } from '../types/caretaker.types';
+
+
 
 const MOCK_ANNOUNCEMENT: LandlordAnnouncement = {
   id: 'ann-1',
@@ -68,6 +75,9 @@ const getStatusBadgeStyle = (status: TicketStatus) => {
 };
 
 export const CaretakerDashboardScreen: React.FC = () => {
+
+  const tabNavigation =
+  useNavigation<BottomTabNavigationProp<CaretakerTabParamList>>();
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -204,7 +214,13 @@ export const CaretakerDashboardScreen: React.FC = () => {
           <Text style={styles.sectionHeading}>Quick Field Actions</Text>
           <View style={styles.quickActionsRow}>
             <Pressable
-              onPress={() => Alert.alert('New Inspections', 'Starting inspection checklist...')}
+              onPress={() =>
+                tabNavigation.navigate('CaretakerProperties', {
+                  screen: 'NewInspectionReport',
+                  initial: false,
+                  params: undefined,
+                })
+              }
               style={styles.quickActionCard}
             >
               <View style={[styles.quickIconBox, { backgroundColor: '#DCFCE7' }]}>
@@ -214,7 +230,13 @@ export const CaretakerDashboardScreen: React.FC = () => {
             </Pressable>
 
             <Pressable
-              onPress={() => Alert.alert('Report Issue', 'Opening issue report form...')}
+              onPress={() =>
+                tabNavigation.navigate('CaretakerProperties', {
+                  screen: 'PropertyDetails',
+                  initial: false,
+                  params: { property: MOCK_ASSIGNED_PROPERTIES[0] },
+                })
+              }
               style={styles.quickActionCard}
             >
               <View style={[styles.quickIconBox, { backgroundColor: '#FEF3C7' }]}>
@@ -224,7 +246,7 @@ export const CaretakerDashboardScreen: React.FC = () => {
             </Pressable>
 
             <Pressable
-              onPress={() => Alert.alert('Log Update', 'Opening progress update modal...')}
+              onPress={() => tabNavigation.navigate('CaretakerMaintenance')}
               style={styles.quickActionCard}
             >
               <View style={[styles.quickIconBox, { backgroundColor: '#F3E8FF' }]}>

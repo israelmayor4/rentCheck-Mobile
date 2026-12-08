@@ -47,7 +47,9 @@ const DASHBOARD_ROUTES = new Set([
   'PropertyDetails',
   'NewInspectionReport',
   'TenantDirectory',
+  'RequestSubmitted',
   'CaretakerRequests',
+  'CaretakerMaintenance',
   'CaretakerMessages',
   'CaretakerProfile',
 ]);

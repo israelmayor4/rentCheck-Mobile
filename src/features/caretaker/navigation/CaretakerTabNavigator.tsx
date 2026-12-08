@@ -1,23 +1,15 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { CaretakerTabParamList } from '../types/caretaker.types';
 import { CaretakerDashboardScreen } from '../screens/CaretakerDashboardScreen';
 import { CaretakerPropertiesNavigator } from './CaretakerPropertiesNavigator';
+import { CaretakerMaintenanceScreen } from '../screens/CaretakerMaintenanceScreen';
+import { CaretakerProfileScreen } from '../screens/CaretakerProfileScreen';
 
 const Tab = createBottomTabNavigator<CaretakerTabParamList>();
-
-const PlaceholderTabScreen: React.FC<{ title: string }> = ({ title }) => (
-  <View style={styles.placeholder}>
-    <Text style={styles.placeholderTitle}>{title}</Text>
-    <Text style={styles.placeholderSub}>Next screen in Caretaker module</Text>
-  </View>
-);
-
-const RequestsPlaceholder = () => <PlaceholderTabScreen title="Requests" />;
-const MessagesPlaceholder = () => <PlaceholderTabScreen title="Messages" />;
-const ProfilePlaceholder = () => <PlaceholderTabScreen title="Profile" />;
 
 export const CaretakerTabNavigator: React.FC = () => {
   return (
@@ -26,56 +18,34 @@ export const CaretakerTabNavigator: React.FC = () => {
         headerShown: false,
         tabBarStyle: styles.tabBar,
         tabBarActiveTintColor: '#22C55E',
-        tabBarInactiveTintColor: '#86A394',
+        tabBarInactiveTintColor: '#9CA3AF',
         tabBarLabelStyle: styles.tabLabel,
+        tabBarItemStyle: styles.tabItem,
         tabBarIcon: ({ color, focused }) => {
+          let iconName: keyof typeof Ionicons.glyphMap = 'home-outline';
+
           switch (route.name) {
             case 'CaretakerHome':
-              return (
-                <Ionicons
-                  name={focused ? 'home' : 'home-outline'}
-                  size={21}
-                  color={color}
-                />
-              );
+              iconName = focused ? 'home' : 'home-outline';
+              break;
             case 'CaretakerProperties':
-              return (
-                <Ionicons
-                  name={focused ? 'business' : 'business-outline'}
-                  size={21}
-                  color={color}
-                />
-              );
-            case 'CaretakerRequests':
-              return (
-                <Ionicons
-                  name={focused ? 'construct' : 'construct-outline'}
-                  size={21}
-                  color={color}
-                />
-              );
-            case 'CaretakerMessages':
-              return (
-                <View style={styles.badgeWrapper}>
-                  <Ionicons
-                    name={focused ? 'chatbox' : 'chatbox-outline'}
-                    size={21}
-                    color={color}
-                  />
-                  <View style={styles.unreadBadge}>
-                    <Text style={styles.unreadBadgeText}>1</Text>
-                  </View>
-                </View>
-              );
+              iconName = focused ? 'home' : 'home-outline';
+              break;
+            case 'CaretakerMaintenance':
+              iconName = focused ? 'construct' : 'construct-outline';
+              break;
             case 'CaretakerProfile':
-              return (
-                <Ionicons
-                  name={focused ? 'person' : 'person-outline'}
-                  size={21}
-                  color={color}
-                />
-              );
+              iconName = focused ? 'person' : 'person-outline';
+              break;
           }
+
+          return (
+            <View
+              style={[styles.iconPill, focused && styles.iconPillActive]}
+            >
+              <Ionicons name={iconName} size={20} color={color} />
+            </View>
+          );
         },
       })}
     >
@@ -87,21 +57,25 @@ export const CaretakerTabNavigator: React.FC = () => {
       <Tab.Screen
         name="CaretakerProperties"
         component={CaretakerPropertiesNavigator}
-        options={{ tabBarLabel: 'Properties' }}
+        options={({ route }) => {
+          const focusedRoute = getFocusedRouteNameFromRoute(route);
+          return {
+            tabBarLabel: 'Properties',
+            tabBarStyle:
+              focusedRoute === 'RequestSubmitted'
+                ? { display: 'none' }
+                : styles.tabBar,
+          };
+        }}
       />
       <Tab.Screen
-        name="CaretakerRequests"
-        component={RequestsPlaceholder}
-        options={{ tabBarLabel: 'Requests' }}
-      />
-      <Tab.Screen
-        name="CaretakerMessages"
-        component={MessagesPlaceholder}
-        options={{ tabBarLabel: 'Messages' }}
+        name="CaretakerMaintenance"
+        component={CaretakerMaintenanceScreen}
+        options={{ tabBarLabel: 'Maintenance' }}
       />
       <Tab.Screen
         name="CaretakerProfile"
-        component={ProfilePlaceholder}
+        component={CaretakerProfileScreen}
         options={{ tabBarLabel: 'Profile' }}
       />
     </Tab.Navigator>
@@ -114,57 +88,32 @@ const styles = StyleSheet.create({
     bottom: 16,
     left: 16,
     right: 16,
-    height: 68,
+    height: 70,
     backgroundColor: '#0A3619',
     borderRadius: 20,
     borderTopWidth: 0,
-    paddingBottom: 10,
-    paddingTop: 8,
+    paddingBottom: 8,
+    paddingTop: 6,
     elevation: 10,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.22,
     shadowRadius: 12,
   },
+  tabItem: {
+    borderRadius: 14,
+  },
   tabLabel: {
     fontSize: 10.5,
     fontWeight: '600',
+    marginTop: 2,
   },
-  badgeWrapper: {
-    position: 'relative',
+  iconPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
-  unreadBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -7,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#22C55E',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-  unreadBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  placeholder: {
-    flex: 1,
-    backgroundColor: '#F3FAF4',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  placeholderTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 6,
-  },
-  placeholderSub: {
-    fontSize: 13,
-    color: '#6B7280',
+  iconPillActive: {
+    backgroundColor: 'rgba(34, 197, 94, 0.22)',
   },
 });

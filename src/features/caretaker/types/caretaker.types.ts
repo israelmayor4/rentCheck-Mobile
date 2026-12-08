@@ -1,4 +1,8 @@
+import { NavigatorScreenParams } from '@react-navigation/native';
+
 export type TicketStatus = 'Pending' | 'Acknowledged' | 'In Progress' | 'Completed';
+
+export type TicketPriority = 'Urgent' | 'High' | 'Normal';
 
 export type InspectionRating = 'Pass' | 'Needs Attention' | 'Critical';
 
@@ -10,6 +14,22 @@ export interface MaintenanceActivityItem {
   propertyName: string;
   timestampLabel: string;
   status: TicketStatus;
+}
+
+export type MaintenanceTicketStatus =
+  | 'Pending'
+  | 'In Progress'
+  | 'Acknowledged'
+  | 'Resolved';
+
+export interface CaretakerMaintenanceTicket {
+  id: string;
+  priority: TicketPriority;
+  status: MaintenanceTicketStatus;
+  title: string;
+  propertyAndLocation: string;
+  submittedBy: string;
+  dateLabel: string;
 }
 
 export interface LandlordAnnouncement {
@@ -55,7 +75,10 @@ export interface DirectoryTenant {
 
 export type CaretakerTabParamList = {
   CaretakerHome: undefined;
-  CaretakerProperties: undefined;
+  CaretakerProperties:
+    | NavigatorScreenParams<CaretakerPropertiesStackParamList>
+    | undefined;
+  CaretakerMaintenance: undefined;
   CaretakerRequests: undefined;
   CaretakerMessages: undefined;
   CaretakerProfile: undefined;
@@ -64,6 +87,7 @@ export type CaretakerTabParamList = {
 export type CaretakerPropertiesStackParamList = {
   AssignedPropertiesList: undefined;
   PropertyDetails: { property: AssignedProperty };
-  NewInspectionReport: { propertyId?: string };
-  TenantDirectory: { propertyName?: string };
+  NewInspectionReport: { propertyId?: string } | undefined;
+  TenantDirectory: { propertyName?: string } | undefined;
+  RequestSubmitted: { subtitle?: string } | undefined;
 };

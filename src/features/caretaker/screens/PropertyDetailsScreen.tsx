@@ -50,10 +50,9 @@ export const PropertyDetailsScreen: React.FC<Props> = ({
         setReportModalVisible(false);
         setIssueTitle('');
         setIssueDescription('');
-        Alert.alert(
-            'Landlord Notified',
-            `Your facility issue for ${property.name} has been sent to ${property.landlordName}.`,
-        );
+        navigation.navigate('RequestSubmitted', {
+            subtitle: 'Your request has been submitted for landlord verification.',
+        });
     };
 
     return (

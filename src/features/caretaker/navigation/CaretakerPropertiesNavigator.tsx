@@ -5,13 +5,15 @@ import { AssignedPropertiesScreen } from '../screens/AssignedPropertiesScreen';
 import { PropertyDetailsScreen } from '../screens/PropertyDetailsScreen';
 import { NewInspectionReportScreen } from '../screens/NewInspectionReportScreen';
 import { TenantDirectoryScreen } from '../screens/TenantDirectoryScreen';
+import { RequestSubmittedScreen } from '../screens/RequestSubmittedScreen';
 
 const Stack =
   createNativeStackNavigator<CaretakerPropertiesStackParamList>();
 
 export const CaretakerPropertiesNavigator: React.FC = () => {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator initialRouteName="AssignedPropertiesList"
+      screenOptions={{ headerShown: false }}>
       <Stack.Screen
         name="AssignedPropertiesList"
         component={AssignedPropertiesScreen}
@@ -27,6 +29,10 @@ export const CaretakerPropertiesNavigator: React.FC = () => {
       <Stack.Screen
         name="TenantDirectory"
         component={TenantDirectoryScreen}
+      />
+      <Stack.Screen
+        name="RequestSubmitted"
+        component={RequestSubmittedScreen}
       />
     </Stack.Navigator>
   );

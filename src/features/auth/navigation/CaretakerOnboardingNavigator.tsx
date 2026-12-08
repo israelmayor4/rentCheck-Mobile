@@ -8,6 +8,8 @@ import { VerifyCaretakerIdentityScreen } from '../screens/VerifyCaretakerIdentit
 import { CaretakerActivatedScreen } from '../screens/CaretakerActivatedScreen';
 import { CaretakerTabNavigator } from '../../caretaker/navigation/CaretakerTabNavigator'
 
+
+
 const Stack = createNativeStackNavigator<CaretakerOnboardingStackParamList>();
 
 export const CaretakerOnboardingNavigator: React.FC = () => {

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -12,7 +12,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CaretakerPropertiesStackParamList } from '../types/caretaker.types';
+import {
+  CaretakerPropertiesStackParamList,
+  DirectoryTenant,
+} from '../types/caretaker.types';
 import { MOCK_TENANT_DIRECTORY } from '../data/caretakerProperties.mock';
 
 type Props = NativeStackScreenProps<
@@ -22,6 +25,9 @@ type Props = NativeStackScreenProps<
 
 export const TenantDirectoryScreen: React.FC<Props> = ({ navigation }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedTenant, setSelectedTenant] = useState<DirectoryTenant | null>(
+    null,
+  );
 
   const filteredTenants = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -67,12 +73,7 @@ export const TenantDirectoryScreen: React.FC<Props> = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
           <Pressable
-            onPress={() =>
-              Alert.alert(
-                item.fullName,
-                `${item.unitAndProperty}\nPhone: ${item.phone}`,
-              )
-            }
+            onPress={() => setSelectedTenant(item)}
             style={styles.tenantCard}
           >
             <Image
@@ -89,6 +90,59 @@ export const TenantDirectoryScreen: React.FC<Props> = ({ navigation }) => {
           </Pressable>
         )}
       />
+
+      {/* Resident Detail Modal */}
+      <Modal
+        visible={!!selectedTenant}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedTenant(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setSelectedTenant(null)}
+        >
+          <Pressable
+            style={styles.modalCard}
+            onPress={(e) => e.stopPropagation()}
+          >
+            {selectedTenant && (
+              <>
+                <View style={styles.modalHeaderRow}>
+                  <Image
+                    source={{ uri: selectedTenant.avatarUri }}
+                    style={styles.modalAvatar}
+                    contentFit="cover"
+                  />
+                  <View style={styles.modalHeaderText}>
+                    <Text style={styles.modalName}>
+                      {selectedTenant.fullName}
+                    </Text>
+                    <Text style={styles.modalUnit}>
+                      {selectedTenant.unitAndProperty}
+                    </Text>
+                    <Text style={styles.modalMeta}>
+                      {selectedTenant.moveInLabel}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.phoneBox}>
+                  <Ionicons name="call-outline" size={16} color="#16A34A" />
+                  <Text style={styles.phoneText}>{selectedTenant.phone}</Text>
+                </View>
+
+                <Pressable
+                  onPress={() => setSelectedTenant(null)}
+                  style={styles.closeBtn}
+                >
+                  <Text style={styles.closeBtnText}>Close</Text>
+                </Pressable>
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -180,5 +234,71 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     color: '#9CA3AF',
     marginTop: 2,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    gap: 8,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  modalAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+  },
+  modalHeaderText: {
+    flex: 1,
+  },
+  modalName: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#111827',
+  },
+  modalUnit: {
+    fontSize: 12.5,
+    color: '#374151',
+    marginTop: 2,
+  },
+  modalMeta: {
+    fontSize: 11.5,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  phoneBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F0FDF4',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 8,
+  },
+  phoneText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#15803D',
+  },
+  closeBtn: {
+    marginTop: 10,
+    backgroundColor: '#16A34A',
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  closeBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

@@ -97,12 +97,11 @@ export const NewInspectionReportScreen: React.FC<Props> = ({
   };
 
   const handleSubmitReport = () => {
-    Alert.alert(
-      'Inspection Report Submitted',
-      `Your inspection report for ${selectedProperty.name} has been sent to ${selectedProperty.landlordName}.`,
-      [{ text: 'Done', onPress: () => navigation.goBack() }],
-    );
-  };
+  navigation.navigate('RequestSubmitted', {
+    subtitle:
+      'Your inspection report has been submitted for landlord verification.',
+  });
+};
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
