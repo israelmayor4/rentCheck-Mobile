@@ -11,6 +11,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthOnboardingStackParamList } from '../types/inviteOnboarding.types';
 
+import { ActivityIndicator } from 'react-native';
+import { verifyTenantRegistrationOtp } from '../../tenant/services/tenantAuth.service';
+import { resendTenantRegistrationOtp } from '../../tenant/services/tenantAuth.service';
+
 type Props = NativeStackScreenProps<
     AuthOnboardingStackParamList,
     'VerifyIdentity'
@@ -19,11 +23,14 @@ type Props = NativeStackScreenProps<
 const CODE_LENGTH = 6;
 
 export function VerifyIdentityScreen({ navigation, route }: Props) {
-    const { invitation, profile } = route.params;
+
+    const { invitation, profile, devOtp } = route.params;
     const [digits, setDigits] = useState<string[]>(() =>
         Array<string>(CODE_LENGTH).fill('')
     );
+    const [currentDevOtp, setCurrentDevOtp] = useState<string | undefined>(devOtp);
     const [statusNotice, setStatusNotice] = useState('');
+    const [verifying, setVerifying] = useState(false);
     const inputRefs = useRef<Array<React.ComponentRef<typeof TextInput> | null>>([]);
 
     const handleChangeDigit = (text: string, index: number) => {
@@ -66,28 +73,123 @@ export function VerifyIdentityScreen({ navigation, route }: Props) {
     };
 
     const handleAutoFill = () => {
-        setDigits(['4', '8', '2', '9', '1', '6']);
+        if (!currentDevOtp) {
+            setStatusNotice('No dev OTP available — tap Resend Code first.');
+            return;
+        }
+        setDigits(currentDevOtp.slice(0, CODE_LENGTH).split(''));
         setStatusNotice('');
     };
 
-    const handleResend = () => {
-        setDigits(Array<string>(CODE_LENGTH).fill(''));
-        setStatusNotice(`A new code was sent to ${profile.email}`);
-        inputRefs.current[0]?.focus();
+    const handleResend = async () => {
+        try {
+            setDigits(Array<string>(CODE_LENGTH).fill(''));
+            setStatusNotice('Sending a new code...');
+            const res = await resendTenantRegistrationOtp(profile.email);
+            if (res.devOtp) {
+                setCurrentDevOtp(res.devOtp);
+            }
+            setStatusNotice(`A new code was sent to ${profile.email}`);
+            inputRefs.current[0]?.focus();
+        } catch (err: any) {
+            setStatusNotice(err?.message || 'Failed to resend verification code.');
+        }
     };
 
-    const handleVerify = () => {
+    const handleVerify = async () => {
         const code = digits.join('');
         if (code.length < CODE_LENGTH) {
             setStatusNotice('Please enter all 6 digits to verify your identity.');
             return;
         }
+
+        setVerifying(true);
         setStatusNotice('');
-        navigation.navigate('TenancyReview', {
-            invitation,
-            profile,
-        });
+        try {
+            await verifyTenantRegistrationOtp({
+                identifier: profile.email,
+                otp: code,
+            });
+
+            navigation.navigate('TenancyReview', {
+                invitation,
+                profile,
+            });
+        } catch (err: any) {
+            setStatusNotice(err?.message || 'Invalid or expired OTP code.');
+        } finally {
+            setVerifying(false);
+        }
     };
+    // const { invitation, profile } = route.params;
+    // const [digits, setDigits] = useState<string[]>(() =>
+    //     Array<string>(CODE_LENGTH).fill('')
+    // );
+    // const [statusNotice, setStatusNotice] = useState('');
+    // const inputRefs = useRef<Array<React.ComponentRef<typeof TextInput> | null>>([]);
+
+    // const handleChangeDigit = (text: string, index: number) => {
+    //     const cleaned = text.replace(/\D/g, '');
+    //     if (!cleaned) {
+    //         setDigits((prev) => {
+    //             const next = [...prev];
+    //             next[index] = '';
+    //             return next;
+    //         });
+    //         return;
+    //     }
+
+    //     if (cleaned.length > 1) {
+    //         const pasted = cleaned.slice(0, CODE_LENGTH).split('');
+    //         const next = Array<string>(CODE_LENGTH)
+    //             .fill('')
+    //             .map((_, idx) => pasted[idx] ?? '');
+    //         setDigits(next);
+    //         const focusIdx = Math.min(pasted.length, CODE_LENGTH - 1);
+    //         inputRefs.current[focusIdx]?.focus();
+    //         return;
+    //     }
+
+    //     setDigits((prev) => {
+    //         const next = [...prev];
+    //         next[index] = cleaned;
+    //         return next;
+    //     });
+
+    //     if (index < CODE_LENGTH - 1) {
+    //         inputRefs.current[index + 1]?.focus();
+    //     }
+    // };
+
+    // const handleKeyPress = (key: string, index: number) => {
+    //     if (key === 'Backspace' && !digits[index] && index > 0) {
+    //         inputRefs.current[index - 1]?.focus();
+    //     }
+    // };
+
+    // const handleAutoFill = () => {
+    //     setDigits(['4', '8', '2', '9', '1', '6']);
+    //     setStatusNotice('');
+    // };
+
+    // const handleResend = () => {
+    //     setDigits(Array<string>(CODE_LENGTH).fill(''));
+    //     setStatusNotice(`A new code was sent to ${profile.email}`);
+    //     inputRefs.current[0]?.focus();
+    // };
+
+    // const handleVerify = () => {
+    //     const code = digits.join('');
+    //     if (code.length < CODE_LENGTH) {
+    //         setStatusNotice('Please enter all 6 digits to verify your identity.');
+    //         return;
+    //     }
+    //     setStatusNotice('');
+    //     navigation.navigate('TenancyReview', {
+    //         invitation,
+    //         profile,
+    //     });
+    // };
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -154,20 +256,24 @@ export function VerifyIdentityScreen({ navigation, route }: Props) {
             </View>
 
             <View style={styles.footer}>
-                <Pressable style={styles.primaryButton} onPress={handleVerify}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2, }}>
-                        <Text style={styles.primaryButtonText}>
-                            Verify & Complete Setup
-                        </Text>
-
-                        <Image
-                            source={require('../../../../assets/images/tick2.svg')}
-                            style={styles.icon}
-                        />
-                    </View>
-
-
-
+                <Pressable
+                    style={[styles.primaryButton, verifying && { opacity: 0.7 }]}
+                    onPress={handleVerify}
+                    disabled={verifying}
+                >
+                    {verifying ? (
+                        <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                            <Text style={styles.primaryButtonText}>
+                                Verify & Complete Setup
+                            </Text>
+                            <Image
+                                source={require('../../../../assets/images/tick2.svg')}
+                                style={styles.icon}
+                            />
+                        </View>
+                    )}
                 </Pressable>
             </View>
         </SafeAreaView>

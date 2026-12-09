@@ -10,6 +10,7 @@ import { VerifyIdentityScreen } from '../screens/VerifyIdentityScreen';
 import { TenancyReviewScreen } from '../screens/TenancyReviewScreen';
 import { TenancyActivatedScreen } from '../screens/TenancyActivatedScreen';
 import { SignInScreen } from '../screens/SignInScreen';
+import { TenantTabNavigator } from '../../tenant/navigation/TenantTabNavigator';
 
 const Stack = createNativeStackNavigator<AuthOnboardingStackParamList>();
 
@@ -59,6 +60,7 @@ export function AuthOnboardingNavigator({
         name="TenancyActivated"
         component={TenancyActivatedScreen}
       />
+      <Stack.Screen name="TenantDashboard" component={TenantTabNavigator} />
 
     </Stack.Navigator>
   );

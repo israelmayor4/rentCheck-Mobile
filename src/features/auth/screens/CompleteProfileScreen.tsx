@@ -17,6 +17,9 @@ import type {
     AuthOnboardingStackParamList,
     NextOfKinRelationship,
 } from '../types/inviteOnboarding.types';
+import { ActivityIndicator } from 'react-native';
+import { registerTenantAccount } from '../../tenant/services/tenantAuth.service';
+
 
 type Props = NativeStackScreenProps<
     AuthOnboardingStackParamList,
@@ -69,7 +72,9 @@ export function CompleteProfileScreen({ navigation, route }: Props) {
 
     const strength = useMemo(() => getPasswordStrength(password), [password]);
 
-    const handleContinue = () => {
+    const [submitting, setSubmitting] = useState(false);
+
+    const handleContinue = async () => {
         if (phoneNumber.trim().length < 10) {
             setErrorMessage('Please enter a valid phone number.');
             return;
@@ -83,29 +88,51 @@ export function CompleteProfileScreen({ navigation, route }: Props) {
             return;
         }
         if (!nextOfKinName.trim() || !nextOfKinPhone.trim()) {
-            setErrorMessage('Please fill in your Next of Kin / Emergency Contact details.');
+            setErrorMessage(
+                'Please fill in your Next of Kin / Emergency Contact details.',
+            );
             return;
         }
         if (!acceptedTerms) {
-            setErrorMessage('Please confirm your tenancy details and accept the terms.');
+            setErrorMessage(
+                'Please confirm your tenancy details and accept the terms.',
+            );
             return;
         }
 
         setErrorMessage('');
-        navigation.navigate('VerifyIdentity', {
-            invitation,
-            profile: {
-                fullName: invitation.tenantFullName,
-                email: invitation.invitedEmail,
-                phoneNumber: phoneNumber.trim(),
-                password,
-                confirmPassword,
-                nextOfKinName: nextOfKinName.trim(),
-                nextOfKinPhone: nextOfKinPhone.trim(),
-                relationship,
-                acceptedTerms,
-            },
-        });
+        setSubmitting(true);
+
+        const profileData = {
+            fullName: invitation.tenantFullName,
+            email: invitation.invitedEmail,
+            phoneNumber: phoneNumber.trim(),
+            password,
+            confirmPassword,
+            nextOfKinName: nextOfKinName.trim(),
+            nextOfKinPhone: nextOfKinPhone.trim(),
+            relationship,
+            acceptedTerms,
+        };
+
+        try {
+            const registered = await registerTenantAccount({
+                inviteToken: invitation.inviteToken,
+                profile: profileData,
+            });
+
+            navigation.navigate('VerifyIdentity', {
+                invitation,
+                profile: profileData,
+                devOtp: registered.devOtp,
+            });
+        } catch (err: any) {
+            setErrorMessage(
+                err?.message || 'Unable to create your tenant account.',
+            );
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     return (
@@ -339,10 +366,16 @@ export function CompleteProfileScreen({ navigation, route }: Props) {
                 </ScrollView>
 
                 <View style={styles.footer}>
-                    <Pressable style={styles.primaryButton} onPress={handleContinue}>
-                        <Text style={styles.primaryButtonText}>
-                            Continue Verification  ›
-                        </Text>
+                    <Pressable
+                        style={[styles.primaryButton, submitting && { opacity: 0.7 }]}
+                        onPress={handleContinue}
+                        disabled={submitting}
+                    >
+                        {submitting ? (
+                            <ActivityIndicator color="#FFFFFF" />
+                        ) : (
+                            <Text style={styles.primaryButtonText}>Continue Verification ›</Text>
+                        )}
                     </Pressable>
                 </View>
             </KeyboardAvoidingView>

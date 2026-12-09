@@ -52,6 +52,11 @@ const DASHBOARD_ROUTES = new Set([
   'CaretakerMaintenance',
   'CaretakerMessages',
   'CaretakerProfile',
+  'TenantDashboard',
+  'TenantHome',
+  'TenantPayments',
+  'TenantMaintenance',
+  'TenantProfile',
 ]);
 
 export default function App() {

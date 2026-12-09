@@ -51,15 +51,18 @@ export function TenancyActivatedScreen({ route }: Props) {
 
       <View style={styles.footer}>
         <Pressable
-          style={styles.primaryButton}
-          onPress={() => {
-            // Dispatch auth state / navigate to Tenant Dashboard stack
-          }}
-        >
-          <Text style={styles.primaryButtonText}>
-            Go to My Tenant Dashboard  ›
-          </Text>
-        </Pressable>
+    style={styles.primaryButton}
+    onPress={() =>
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'TenantDashboard' }],
+      })
+    }
+  >
+    <Text style={styles.primaryButtonText}>
+      Go to My Tenant Dashboard  ›
+    </Text>
+  </Pressable>
       </View>
     </SafeAreaView>
   );

@@ -40,6 +40,7 @@ export type AuthOnboardingStackParamList = {
   VerifyIdentity: {
     invitation: InvitationDetails;
     profile: TenantProfileFormData;
+    devOtp?: string;
   };
   TenancyReview: {
     invitation: InvitationDetails;
@@ -49,6 +50,7 @@ export type AuthOnboardingStackParamList = {
     invitation: InvitationDetails;
     profile: TenantProfileFormData;
   };
+  TenantDashboard: undefined;
 };
 
 

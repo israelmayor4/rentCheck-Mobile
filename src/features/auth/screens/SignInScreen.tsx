@@ -16,6 +16,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthOnboardingStackParamList } from '../types/inviteOnboarding.types';
 
+import { ActivityIndicator } from 'react-native';
+import { loginTenantUser } from '../../tenant/services/tenantAuth.service';
+
 type Props = NativeStackScreenProps<AuthOnboardingStackParamList, 'SignIn'>;
 
 export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
@@ -30,7 +33,9 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleSignIn = () => {
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSignIn = async () => {
     const trimmedIdentifier = identifier.trim();
     if (!trimmedIdentifier || !password.trim()) {
       setErrorMessage('Please enter your email/phone number and password.');
@@ -38,14 +43,40 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
     }
 
     setErrorMessage(null);
+    setSubmitting(true);
+    try {
+      const result = await loginTenantUser({
+        identifier: trimmedIdentifier,
+        password,
+      });
 
-    if (invitation) {
+      const resolvedInvitation = invitation ?? {
+        inviteToken: 'ACTIVE-TENANCY',
+        invitedByOrg: 'RentCheck',
+        tenantFullName: result.user.fullName || 'Tenant',
+        invitedEmail: result.user.email || trimmedIdentifier,
+        roleLabel: 'Tenant',
+        unitLabel: result.routing.unitId
+          ? `Unit #${result.routing.unitId}`
+          : 'Assigned Unit',
+        propertyName: result.routing.propertyId
+          ? `Property #${result.routing.propertyId}`
+          : 'Your Property',
+        propertyAddress: '',
+        tenancyId: result.routing.propertyId
+          ? `TNT-${result.routing.propertyId}`
+          : 'ACTIVE',
+        leasePeriod: 'Active Lease',
+        landlordOrManager: 'Property Manager',
+        caretakerName: 'Assigned Caretaker',
+      };
+
       navigation.navigate('TenancyActivated', {
-        invitation,
+        invitation: resolvedInvitation,
         profile: {
-          fullName: invitation.tenantFullName || 'Chinedu Okafor',
-          email: trimmedIdentifier,
-          phoneNumber: '',
+          fullName: result.user.fullName || resolvedInvitation.tenantFullName,
+          email: result.user.email || trimmedIdentifier,
+          phoneNumber: result.user.phone || '',
           password,
           confirmPassword: password,
           nextOfKinName: '',
@@ -54,6 +85,10 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
           acceptedTerms: true,
         },
       });
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Sign in failed. Check your credentials.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
