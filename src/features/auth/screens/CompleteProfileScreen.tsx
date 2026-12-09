@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import {
+    ActivityIndicator,
     KeyboardAvoidingView,
     Platform,
     Pressable,
@@ -17,9 +18,7 @@ import type {
     AuthOnboardingStackParamList,
     NextOfKinRelationship,
 } from '../types/inviteOnboarding.types';
-import { ActivityIndicator } from 'react-native';
 import { registerTenantAccount } from '../../tenant/services/tenantAuth.service';
-
 
 type Props = NativeStackScreenProps<
     AuthOnboardingStackParamList,
@@ -55,6 +54,9 @@ function getPasswordStrength(password: string): {
 export function CompleteProfileScreen({ navigation, route }: Props) {
     const { invitation } = route.params;
 
+    const [inviteToken, setInviteToken] = useState(invitation.inviteToken || '');
+    const [fullName, setFullName] = useState(invitation.tenantFullName || '');
+    const [email, setEmail] = useState(invitation.invitedEmail || '');
     const [phoneNumber, setPhoneNumber] = useState('+234 ');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -75,6 +77,23 @@ export function CompleteProfileScreen({ navigation, route }: Props) {
     const [submitting, setSubmitting] = useState(false);
 
     const handleContinue = async () => {
+        const trimmedToken = inviteToken.trim();
+        const trimmedName = fullName.trim();
+        const trimmedEmail = email.trim().toLowerCase();
+
+
+        if (!trimmedToken) {
+            setErrorMessage('Please enter a valid invite token.');
+            return;
+        }
+        if (!trimmedName) {
+            setErrorMessage('Please enter your full name.');
+            return;
+        }
+        if (!trimmedEmail || !trimmedEmail.includes('@')) {
+            setErrorMessage('Please enter a valid email address.');
+            return;
+        }
         if (phoneNumber.trim().length < 10) {
             setErrorMessage('Please enter a valid phone number.');
             return;
@@ -103,9 +122,14 @@ export function CompleteProfileScreen({ navigation, route }: Props) {
         setErrorMessage('');
         setSubmitting(true);
 
+        const resolvedInvitation = {
+            ...invitation,
+            inviteToken: trimmedToken,
+        };
+
         const profileData = {
-            fullName: invitation.tenantFullName,
-            email: invitation.invitedEmail,
+            fullName: trimmedName,
+            email: trimmedEmail,
             phoneNumber: phoneNumber.trim(),
             password,
             confirmPassword,
@@ -117,12 +141,12 @@ export function CompleteProfileScreen({ navigation, route }: Props) {
 
         try {
             const registered = await registerTenantAccount({
-                inviteToken: invitation.inviteToken,
+                inviteToken: trimmedToken,
                 profile: profileData,
             });
 
             navigation.navigate('VerifyIdentity', {
-                invitation,
+                invitation: resolvedInvitation,
                 profile: profileData,
                 devOtp: registered.devOtp,
             });
@@ -157,13 +181,12 @@ export function CompleteProfileScreen({ navigation, route }: Props) {
                         <View>
                             <Text style={styles.headerTitle}>Complete Tenant Profile</Text>
                             <Text style={styles.headerSubtitle}>
-                                Invite Token: {invitation.inviteToken}
+                                Invite Token: {inviteToken.trim() || 'Not set'}
                             </Text>
                         </View>
                     </View>
 
                     {/* Locked Tenancy Banner */}
-
                     <LinearGradient
                         colors={['#02281E', '#055C46']}
                         locations={[0.0789, 0.9211]}
@@ -182,22 +205,36 @@ export function CompleteProfileScreen({ navigation, route }: Props) {
                         <Text style={styles.lockGlyph}>🔒</Text>
                     </LinearGradient>
 
-
-
-
                     {/* Primary Account Card */}
                     <View style={styles.formCard}>
+                        <Text style={styles.fieldLabel}>INVITE TOKEN</Text>
+                        <TextInput
+                            value={inviteToken}
+                            onChangeText={setInviteToken}
+                            placeholder="Enter invite token from landlord"
+                            placeholderTextColor="#9CA3AF"
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            style={styles.input}
+                        />
+
                         <Text style={styles.fieldLabel}>FULL NAME (FROM INVITATION)</Text>
                         <TextInput
-                            value={invitation.tenantFullName}
-                            editable={false}
+                            value={fullName}
+                            onChangeText={setFullName}
+                            placeholder="Enter full name"
+                            placeholderTextColor="#9CA3AF"
                             style={[styles.input, styles.readOnlyInput]}
                         />
 
                         <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
                         <TextInput
-                            value={invitation.invitedEmail}
-                            editable={false}
+                            value={email}
+                            onChangeText={setEmail}
+                            placeholder="tenant@example.com"
+                            placeholderTextColor="#9CA3AF"
+                            autoCapitalize="none"
+                            keyboardType="email-address"
                             style={[styles.input, styles.readOnlyInput]}
                         />
 
@@ -229,7 +266,6 @@ export function CompleteProfileScreen({ navigation, route }: Props) {
                                     name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                                     size={20}
                                     color="#6B7280"
-
                                 />
                             </Pressable>
                         </View>
@@ -272,10 +308,9 @@ export function CompleteProfileScreen({ navigation, route }: Props) {
                                 hitSlop={8}
                             >
                                 <Ionicons
-                                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                                    name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
                                     size={20}
                                     color="#6B7280"
-
                                 />
                             </Pressable>
                         </View>
@@ -497,11 +532,6 @@ const styles = StyleSheet.create({
         paddingVertical: 11,
         fontSize: 13,
         color: '#111827',
-    },
-    toggleText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#4B5563',
     },
     strengthRow: {
         flexDirection: 'row',

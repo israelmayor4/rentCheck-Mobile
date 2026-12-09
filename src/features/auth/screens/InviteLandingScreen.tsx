@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
     Pressable,
     ScrollView,
     StyleSheet,
     Text,
+    TextInput,
     View,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -12,21 +13,48 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthOnboardingStackParamList } from '../types/inviteOnboarding.types';
 
-
 type Props = NativeStackScreenProps<
     AuthOnboardingStackParamList,
     'InviteLanding'
 >;
 
+function getUrlTokenParam(): string {
+    if (typeof window === 'undefined') return '';
+    try {
+        const params = new URLSearchParams(window.location.search);
+        return (
+            params.get('token') ||
+            params.get('inviteToken') ||
+            params.get('code') ||
+            ''
+        ).trim();
+    } catch {
+        return '';
+    }
+}
+
 export function InviteLandingScreen({ navigation, route }: Props) {
     const { invitation } = route.params;
     const firstName = invitation.tenantFullName.split(' ')[0] || 'Tenant';
+
+    const initialToken = useMemo(
+        () => getUrlTokenParam() || invitation.inviteToken || '',
+        [invitation.inviteToken],
+    );
+    const [inviteToken, setInviteToken] = useState(initialToken);
+
+    const activeToken = inviteToken.trim();
+    const updatedInvitation = {
+        ...invitation,
+        inviteToken: activeToken,
+    };
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
             >
                 <View style={styles.topBar}>
                     <View>
@@ -39,7 +67,9 @@ export function InviteLandingScreen({ navigation, route }: Props) {
                             />
                         </View>
                         <Text style={styles.subBrandText}>Verified Tenant Portal</Text>
-                        <Text style={styles.tokenText}>• {invitation.inviteToken}</Text>
+                        <Text style={styles.tokenText}>
+                            • {activeToken || 'No token entered yet'}
+                        </Text>
                     </View>
                     <Pressable
                         onPress={() => {
@@ -58,14 +88,29 @@ export function InviteLandingScreen({ navigation, route }: Props) {
                     terms are pre-linked below.
                 </Text>
 
+                {/* Real Invite Token Input */}
+                <View style={styles.tokenCard}>
+                    <Text style={styles.tokenLabel}>INVITE TOKEN</Text>
+                    <TextInput
+                        value={inviteToken}
+                        onChangeText={setInviteToken}
+                        placeholder="Paste tenant invite token (e.g. RC-INV-...)"
+                        placeholderTextColor="#9CA3AF"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        style={styles.tokenInput}
+                    />
+                </View>
+
                 <LinearGradient
                     colors={['#02281E', '#055C46']}
                     locations={[0.0789, 0.9211]}
                     start={{ x: 0, y: 0.401 }}
                     end={{ x: 1, y: 0.599 }}
-                    style={styles.propertyCard}>
+                    style={styles.propertyCard}
+                >
                     <View style={styles.propertyTopRow}>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                             <Image
                                 source={require('../../../../assets/images/home.svg')}
                                 style={styles.icon}
@@ -77,17 +122,14 @@ export function InviteLandingScreen({ navigation, route }: Props) {
 
                     <Text style={styles.unitTitle}>{invitation.unitLabel}</Text>
                     <Text style={styles.propertySubtitle}>{invitation.propertyName}</Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <Image
                             source={require('../../../../assets/images/location.svg')}
                             style={styles.icon}
                         />
                         <Text style={styles.addressText}>{invitation.propertyAddress}</Text>
                     </View>
-
-
                 </LinearGradient>
-
 
                 <View style={styles.detailsCard}>
                     <DetailRow label="Landlord/Manager" value={invitation.landlordOrManager} />
@@ -101,24 +143,17 @@ export function InviteLandingScreen({ navigation, route }: Props) {
                 </View>
 
                 <View style={styles.infoBanner}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2, }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
                         <Image
-                                source={require('../../../../assets/images/tick.svg')}
-                                style={styles.icon}
-                            />
+                            source={require('../../../../assets/images/tick.svg')}
+                            style={styles.icon}
+                        />
                         <Text style={styles.infoBannerText}>
-                        Your account is automatically configured as a{' '}
-                        <Text style={styles.boldInline}>{invitation.roleLabel}</Text> for{' '}
-                        {invitation.unitLabel}. No manual setup or property search required.
-                    </Text>
+                            Your account is automatically configured as a{' '}
+                            <Text style={styles.boldInline}>{invitation.roleLabel}</Text> for{' '}
+                            {invitation.unitLabel}. No manual setup or property search required.
+                        </Text>
                     </View>
-
-
-                    <Text style={styles.infoBannerText}>
-                        Your account is automatically configured as a{' '}
-                        <Text style={styles.boldInline}>{invitation.roleLabel}</Text> for{' '}
-                        {invitation.unitLabel}. No manual setup or property search required.
-                    </Text>
                 </View>
             </ScrollView>
 
@@ -126,7 +161,9 @@ export function InviteLandingScreen({ navigation, route }: Props) {
                 <Pressable
                     style={styles.primaryButton}
                     onPress={() =>
-                        navigation.navigate('CompleteProfile', { invitation })
+                        navigation.navigate('CompleteProfile', {
+                            invitation: updatedInvitation,
+                        })
                     }
                 >
                     <Text style={styles.primaryButtonText}>
@@ -136,7 +173,11 @@ export function InviteLandingScreen({ navigation, route }: Props) {
 
                 <Pressable
                     style={styles.signInLinkRow}
-                    onPress={() => navigation.navigate('SignIn', { invitation })}
+                    onPress={() =>
+                        navigation.navigate('SignIn', {
+                            invitation: updatedInvitation,
+                        })
+                    }
                 >
                     <Text style={styles.signInMuted}>
                         Already have a RentCheck account?{' '}
@@ -176,7 +217,6 @@ const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
         backgroundColor: '#E5FDE7',
-
     },
     scrollContent: {
         paddingHorizontal: 20,
@@ -188,8 +228,6 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'flex-start',
         marginBottom: 38,
-        // borderStyle: "solid",
-        // borderWidth: 2,
     },
     logoWrapper: {
         height: 40,
@@ -200,18 +238,15 @@ const styles = StyleSheet.create({
         width: 110,
         height: 100,
     },
-
     subBrandText: {
         fontSize: 12,
         color: '#4B5563',
-        // top: -60,
     },
     tokenText: {
         fontSize: 11,
         fontWeight: '600',
         color: '#15803D',
         marginTop: 2,
-        // top: -60,
     },
     getAppText: {
         fontSize: 13,
@@ -228,7 +263,29 @@ const styles = StyleSheet.create({
         fontSize: 12,
         lineHeight: 20,
         color: '#374151',
-        marginBottom: 16,
+        marginBottom: 14,
+    },
+    tokenCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 14,
+        padding: 14,
+        marginBottom: 14,
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+    },
+    tokenLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#166534',
+        marginBottom: 6,
+    },
+    tokenInput: {
+        backgroundColor: '#F3F4F6',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        fontSize: 13,
+        color: '#111827',
     },
     boldInline: {
         fontFamily: 'Inter_500Medium',
@@ -310,6 +367,7 @@ const styles = StyleSheet.create({
         borderColor: '#BBF7D0',
     },
     infoBannerText: {
+        flex: 1,
         fontSize: 12,
         lineHeight: 18,
         color: '#14532D',
@@ -341,6 +399,7 @@ const styles = StyleSheet.create({
     signInMuted: {
         fontSize: 13,
         color: '#6B7280',
+        marginTop: 16,
     },
     signInAction: {
         color: '#15803D',

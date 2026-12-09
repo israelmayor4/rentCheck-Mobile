@@ -29,9 +29,10 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
 }) => {
     const { invitation } = route.params;
 
-    const [fullName, setFullName] = useState(invitation.caretakerFullName);
-    const [email, setEmail] = useState(invitation.caretakerEmail);
-    const [phoneNumber, setPhoneNumber] = useState(invitation.caretakerPhone);
+    const [inviteToken, setInviteToken] = useState(invitation.inviteCode || '');
+    const [fullName, setFullName] = useState(invitation.caretakerFullName || '');
+    const [email, setEmail] = useState(invitation.caretakerEmail || '');
+    const [phoneNumber, setPhoneNumber] = useState(invitation.caretakerPhone || '+234');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -59,6 +60,11 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                     : '';
 
     const handleContinue = async () => {
+        const trimmedToken = inviteToken.trim();
+        if (!trimmedToken) {
+            Alert.alert('Missing Invite Token', 'Please enter your caretaker invite token.');
+            return;
+        }
         if (!fullName.trim() || !email.trim() || !phoneNumber.trim()) {
             Alert.alert('Incomplete Profile', 'Please fill in all contact details.');
             return;
@@ -82,9 +88,10 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
             return;
         }
 
-        const inviteAny = invitation as Record<string, any>;
-        const resolvedInviteToken =
-            inviteAny.inviteToken || inviteAny.token || invitation.inviteCode;
+        const resolvedInvitation = {
+            ...invitation,
+            inviteCode: trimmedToken,
+        };
 
         setSubmitting(true);
         try {
@@ -94,11 +101,11 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                 phone: phoneNumber.trim(),
                 password,
                 role: 'caretaker',
-                inviteToken: invitation.inviteCode,
+                inviteToken: trimmedToken,
             });
 
             navigation.navigate('VerifyCaretakerIdentity', {
-                invitation,
+                invitation: resolvedInvitation,
                 profile: {
                     fullName: fullName.trim(),
                     email: email.trim().toLowerCase(),
@@ -160,7 +167,7 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                         <View>
                             <Text style={styles.linkedTitle}>Linked Caretaker Account</Text>
                             <Text style={styles.linkedSub}>
-                                Caretaker Invite ({invitation.inviteCode}) ·{' '}
+                                Caretaker Invite ({inviteToken.trim() || 'Pending'}) ·{' '}
                                 <Text style={styles.linkedInviter}>{invitation.inviterName}</Text>
                             </Text>
                         </View>
@@ -169,10 +176,24 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
 
                     {/* Form Card */}
                     <View style={styles.card}>
+                        <Text style={styles.label}>Invite Token</Text>
+                        <TextInput
+                            value={inviteToken}
+                            onChangeText={setInviteToken}
+                            placeholder="Paste caretaker invite token"
+                            placeholderTextColor="#9CA3AF"
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            style={styles.input}
+                            editable={!submitting}
+                        />
+
                         <Text style={styles.label}>Full Legal Name</Text>
                         <TextInput
                             value={fullName}
                             onChangeText={setFullName}
+                            placeholder="Enter full name"
+                            placeholderTextColor="#9CA3AF"
                             style={styles.input}
                             editable={!submitting}
                         />
@@ -181,6 +202,8 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                         <TextInput
                             value={email}
                             onChangeText={setEmail}
+                            placeholder="caretaker@example.com"
+                            placeholderTextColor="#9CA3AF"
                             autoCapitalize="none"
                             keyboardType="email-address"
                             style={styles.input}
@@ -191,6 +214,8 @@ export const CompleteCaretakerProfileScreen: React.FC<Props> = ({
                         <TextInput
                             value={phoneNumber}
                             onChangeText={setPhoneNumber}
+                            placeholder="+2348022222222"
+                            placeholderTextColor="#9CA3AF"
                             keyboardType="phone-pad"
                             style={styles.input}
                             editable={!submitting}

@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -15,7 +16,6 @@ import {
   CaretakerInvitationDetails,
   CaretakerOnboardingStackParamList,
 } from '../types/caretakerOnboarding.types';
-import { apiRequest } from '../../../services/apiClient';
 
 type Props = NativeStackScreenProps<
   CaretakerOnboardingStackParamList,
@@ -23,18 +23,18 @@ type Props = NativeStackScreenProps<
 >;
 
 export const DEFAULT_CARETAKER_INVITATION: CaretakerInvitationDetails = {
-  inviteCode: 'caretaker-invite-001',
-  inviterName: 'Samuel Landlord',
-  caretakerFullName: 'Mayowa Caretaker',
-  caretakerEmail: 'caretaker@rentcheck.test',
-  caretakerPhone: '+2348022222222',
+  inviteCode: '',
+  inviterName: 'Property Landlord',
+  caretakerFullName: '',
+  caretakerEmail: '',
+  caretakerPhone: '+234',
   roleLabel: 'Property Caretaker',
   assignedProperties: [
     {
       id: '1',
-      name: 'Palm View Courts',
-      address: '14 Admiralty Way, Lekki Phase 1, Lagos',
-      unitsCount: 6,
+      name: 'Assigned Property',
+      address: 'Linked via Invitation Token',
+      unitsCount: 1,
     },
   ],
   grantedPermissions: [
@@ -46,19 +46,44 @@ export const DEFAULT_CARETAKER_INVITATION: CaretakerInvitationDetails = {
   ],
 };
 
+function getUrlTokenParam(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return (
+      params.get('token') ||
+      params.get('inviteToken') ||
+      params.get('code') ||
+      ''
+    ).trim();
+  } catch {
+    return '';
+  }
+}
+
 export const CaretakerInviteLandingScreen: React.FC<Props> = ({
   navigation,
   route,
 }) => {
-  const invitation = route.params?.invitation ?? DEFAULT_CARETAKER_INVITATION;
+  const baseInvitation = route.params?.invitation ?? DEFAULT_CARETAKER_INVITATION;
 
+  const initialToken = useMemo(
+    () => getUrlTokenParam() || baseInvitation.inviteCode || '',
+    [baseInvitation.inviteCode],
+  );
+  const [inviteCode, setInviteCode] = useState(initialToken);
 
+  const invitation: CaretakerInvitationDetails = {
+    ...baseInvitation,
+    inviteCode: inviteCode.trim(),
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Brand Header */}
         <View style={styles.brandContainer}>
@@ -76,9 +101,23 @@ export const CaretakerInviteLandingScreen: React.FC<Props> = ({
         {/* Title & Subtitle */}
         <Text style={styles.title}>Welcome to RentCheck</Text>
         <Text style={styles.subtitle}>
-          Review the properties and operational responsibilities assigned to you by{' '}
+          Enter your caretaker invite token and review the properties assigned to you by{' '}
           <Text style={styles.inviterName}>{invitation.inviterName}</Text>
         </Text>
+
+        {/* Real Invite Token Input */}
+        <View style={styles.tokenCard}>
+          <Text style={styles.tokenLabel}>CARETAKER INVITE TOKEN</Text>
+          <TextInput
+            value={inviteCode}
+            onChangeText={setInviteCode}
+            placeholder="Paste caretaker invite token"
+            placeholderTextColor="#9CA3AF"
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={styles.tokenInput}
+          />
+        </View>
 
         {/* Assigned Properties Card */}
         <LinearGradient
@@ -147,12 +186,12 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         paddingHorizontal: 22,
-        paddingTop: 80,
+        paddingTop: 60,
         paddingBottom: 32,
     },
     brandContainer: {
         alignItems: 'center',
-        marginBottom: 32,
+        marginBottom: 28,
     },
     logoRow: {
         height: 40,
@@ -181,10 +220,34 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         lineHeight: 19,
         paddingHorizontal: 10,
-        marginBottom: 32,
+        marginBottom: 20,
     },
     inviterName: {
         fontWeight: '700',
+        color: '#111827',
+    },
+    tokenCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 14,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+        marginBottom: 18,
+    },
+    tokenLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#166534',
+        marginBottom: 6,
+    },
+    tokenInput: {
+        backgroundColor: '#F9FAFB',
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        fontSize: 13,
         color: '#111827',
     },
     propertiesCard: {

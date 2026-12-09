@@ -5,6 +5,11 @@ export type TenantTabParamList = {
   TenantProfile: undefined;
 };
 
+export type TenantMaintenanceStackParamList = {
+  MaintenanceList: { openNewIssueModal?: boolean } | undefined;
+  TicketDetail: { ticketId: number };
+};
+
 export interface TenantTenancyItem {
   id: number;
   agreement_ref: string;
@@ -54,17 +59,68 @@ export interface TenantPaymentItem {
   receipt_number?: string | null;
 }
 
+export type MaintenanceCategory =
+  | 'plumbing'
+  | 'electrical'
+  | 'structural'
+  | 'appliance'
+  | 'other';
+
+export type MaintenanceUrgency = 'low' | 'medium' | 'high';
+
+export type MaintenanceStatus =
+  | 'open'
+  | 'acknowledged'
+  | 'in_progress'
+  | 'reopened'
+  | 'resolved';
+
+export interface MaintenanceTimelineEntry {
+  id: number;
+  authorId: number;
+  authorName: string;
+  authorRole: string;
+  updateType: string;
+  oldStatus: string | null;
+  newStatus: string | null;
+  message: string | null;
+  createdAt: string;
+}
+
 export interface TenantMaintenanceTicket {
   id: number;
-  property_id: number;
-  unit_id: number | null;
+  propertyId: number;
+  unitId: number;
+  tenancyId: number;
+  reportedBy: number;
   title: string;
   description: string;
-  category: string;
-  urgency: 'low' | 'medium' | 'high' | 'urgent' | string;
-  status: 'open' | 'in_progress' | 'resolved' | 'closed' | string;
-  created_at: string;
-  updated_at: string;
+  category: MaintenanceCategory | string;
+  urgency: MaintenanceUrgency | string;
+  photos: string[];
+  status: MaintenanceStatus | string;
+  quoteAmount: number | null;
+  quotedAt: string | null;
+  dispatchedAt: string | null;
+  assignedTo: number | null;
+  externalArtisanName: string | null;
+  externalArtisanPhone: string | null;
+  assignedBy: number | null;
+  assignedAt: string | null;
+  expectedResolutionDate: string | null;
+  resolvedAt: string | null;
+  resolvedBy: number | null;
+  confirmedAt: string | null;
+  confirmedBy: number | null;
+  reopenedAt: string | null;
+  reopenReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  propertyName?: string;
+  unitNumber?: string;
+  reporterName?: string;
+  assigneeName?: string | null;
+  timeline?: MaintenanceTimelineEntry[];
 }
 
 export interface TenantNoticeItem {
@@ -94,4 +150,84 @@ export interface TenantDashboardData {
   recentPayments: TenantPaymentItem[];
   notices: TenantNoticeItem[];
   unreadNotificationsCount: number;
+}
+
+export type TenantPaymentsStackParamList = {
+  PaymentsHome: undefined;
+  PaymentObligationDetail: {
+    obligation: PaymentObligationItem;
+    settlementAccount: SettlementAccountItem | null;
+  };
+  UploadPaymentReceipt: {
+    obligation: PaymentObligationItem;
+    settlementAccount: SettlementAccountItem | null;
+  };
+  ReviewPaymentEvidence: {
+    obligation: PaymentObligationItem;
+    settlementAccount: SettlementAccountItem | null;
+    draft: PaymentProofDraft;
+  };
+  ReceiptSubmitted: {
+    payment: TenantPaymentItem;
+    obligation: PaymentObligationItem;
+    settlementAccount: SettlementAccountItem | null;
+    draft: PaymentProofDraft;
+  };
+  PaymentReceiptDetail: {
+    payment: TenantPaymentItem;
+    settlementAccount: SettlementAccountItem | null;
+    obligationTitle?: string;
+    periodLabel?: string;
+    dueDate?: string | null;
+    draft?: PaymentProofDraft;
+  };
+};
+
+export interface SettlementAccountItem {
+  id: number;
+  landlord_id: number;
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+  is_primary: number | boolean;
+  status: string;
+}
+
+export interface PaymentObligationItem {
+  id: string;
+  refCode: string;
+  periodLabel: string;
+  title: string;
+  category: 'rent' | 'service_charge' | 'q4_levy' | 'caution_deposit' | string;
+  amountDue: number;
+  dueDate: string | null;
+  status: 'not_submitted' | 'pending' | 'paid';
+}
+
+export interface PaymentProofDraft {
+  amountPaid: string;
+  paymentDate: string;
+  transactionRef: string;
+  notes: string;
+  receiptFileName: string;
+  receiptUri: string | null;
+}
+
+export type TenantProfileStackParamList = {
+  ProfileHome: undefined;
+  AccountSettings: undefined;
+};
+
+export interface TenantProfileData {
+  id: number;
+  fullName: string;
+  email: string;
+  phone: string;
+  tenantCode: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  kycVerified: boolean;
+  unitSummary: string;
+  managedBy: string;
+  tenancy: TenantTenancyItem | null;
 }

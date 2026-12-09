@@ -377,9 +377,14 @@ export function TenantHomeScreen({ navigation }: any) {
 
                 <Pressable
                   style={styles.reportButton}
-                  onPress={() => navigation.navigate('TenantMaintenance')}
+                  onPress={() =>
+                    navigation.navigate('TenantMaintenance', {
+                      screen: 'MaintenanceList',
+                      params: { openNewIssueModal: true },
+                    })
+                  }
                 >
-                  <Ionicons name="add" size={16} color={COLORS.green} />
+                  <Ionicons name="add" size={16} color={COLORS.brightGreen} />
                   <Text style={styles.reportText}>Report Issue</Text>
                 </Pressable>
               </View>
@@ -418,12 +423,15 @@ export function TenantHomeScreen({ navigation }: any) {
 
                       <View style={styles.maintenanceBottom}>
                         <Text style={styles.updatedText}>
-                          Updated: {formatDateTime(ticket.updated_at)}
+                          Updated: {formatDateTime(ticket.updatedAt)}
                         </Text>
 
                         <Pressable
                           onPress={() =>
-                            navigation.navigate('TenantMaintenance')
+                            navigation.navigate('TenantMaintenance', {
+                              screen: 'TicketDetail',
+                              params: { ticketId: ticket.id },
+                            })
                           }
                         >
                           <Text style={styles.trackText}>Track →</Text>
@@ -543,60 +551,60 @@ export function TenantHomeScreen({ navigation }: any) {
         )}
 
         <Modal
-  visible={infoModal !== null}
-  transparent
-  animationType="fade"
-  onRequestClose={() => setInfoModal(null)}
->
-  <View style={styles.modalBackdrop}>
-    <View style={styles.modalCard}>
-      <Text style={styles.modalTitle}>
-        {infoModal === 'property' ? 'Property Details' : 'Tenancy Information'}
-      </Text>
+          visible={infoModal !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setInfoModal(null)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>
+                {infoModal === 'property' ? 'Property Details' : 'Tenancy Information'}
+              </Text>
 
-      {!tenancy ? (
-        <Text style={styles.modalText}>
-          No active tenancy is linked to this account yet.
-        </Text>
-      ) : infoModal === 'property' ? (
-        <>
-          <Text style={styles.modalText}>Property: {tenancy.property_name}</Text>
-          <Text style={styles.modalText}>
-            Unit: {tenancy.unit_number}
-            {tenancy.unit_type ? ` (${tenancy.unit_type})` : ''}
-          </Text>
-          <Text style={styles.modalText}>Address: {tenancy.property_address}</Text>
-        </>
-      ) : (
-        <>
-          <Text style={styles.modalText}>Agreement Ref: {tenancy.agreement_ref}</Text>
-          <Text style={styles.modalText}>
-            Lease Period: {formatShortDate(tenancy.start_date)} – {formatShortDate(tenancy.end_date)}
-          </Text>
-          <Text style={styles.modalText}>
-            Annual Rent: {formatNaira(tenancy.rent_amount)}
-          </Text>
-          <Text style={styles.modalText}>
-            Service Charge: {formatNaira(tenancy.service_charge)}
-          </Text>
-          <Text style={styles.modalText}>
-            Caution Deposit: {formatNaira(tenancy.caution_deposit)}
-          </Text>
-        </>
-      )}
+              {!tenancy ? (
+                <Text style={styles.modalText}>
+                  No active tenancy is linked to this account yet.
+                </Text>
+              ) : infoModal === 'property' ? (
+                <>
+                  <Text style={styles.modalText}>Property: {tenancy.property_name}</Text>
+                  <Text style={styles.modalText}>
+                    Unit: {tenancy.unit_number}
+                    {tenancy.unit_type ? ` (${tenancy.unit_type})` : ''}
+                  </Text>
+                  <Text style={styles.modalText}>Address: {tenancy.property_address}</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.modalText}>Agreement Ref: {tenancy.agreement_ref}</Text>
+                  <Text style={styles.modalText}>
+                    Lease Period: {formatShortDate(tenancy.start_date)} – {formatShortDate(tenancy.end_date)}
+                  </Text>
+                  <Text style={styles.modalText}>
+                    Annual Rent: {formatNaira(tenancy.rent_amount)}
+                  </Text>
+                  <Text style={styles.modalText}>
+                    Service Charge: {formatNaira(tenancy.service_charge)}
+                  </Text>
+                  <Text style={styles.modalText}>
+                    Caution Deposit: {formatNaira(tenancy.caution_deposit)}
+                  </Text>
+                </>
+              )}
 
-      <Pressable
-        style={[styles.payButton, { marginTop: 14, flex: undefined }]}
-        onPress={() => setInfoModal(null)}
-      >
-        <Text style={styles.payButtonText}>Close</Text>
-      </Pressable>
-    </View>
-  </View>
-</Modal>
+              <Pressable
+                style={[styles.payButton, { marginTop: 14, flex: undefined }]}
+                onPress={() => setInfoModal(null)}
+              >
+                <Text style={styles.payButtonText}>Close</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
 
-      
+
     </SafeAreaView>
   );
 }

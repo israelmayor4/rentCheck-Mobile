@@ -1,5 +1,7 @@
 import { apiRequest } from '../../../services/apiClient';
 import type {
+  MaintenanceCategory,
+  MaintenanceUrgency,
   RentScheduleItem,
   TenantDashboardData,
   TenantMaintenanceTicket,
@@ -7,6 +9,8 @@ import type {
   TenantPaymentItem,
   TenantTenancyItem,
 } from '../types/tenant.types';
+import { SettlementAccountItem, PaymentObligationItem, PaymentProofDraft } from '../types/tenant.types';
+import { TenantProfileData } from '../types/tenant.types';
 
 function computeLeaseMetrics(startDate?: string | null, endDate?: string | null) {
   if (!startDate || !endDate) {
@@ -48,7 +52,7 @@ export async function fetchTenantDashboardData(): Promise<TenantDashboardData> {
         () => ({ payments: [] }),
       ),
       apiRequest<
-        TenantMaintenanceTicket[] | { tickets?: TenantMaintenanceTicket[] }
+        TenantMaintenanceTicket[] | { data?: TenantMaintenanceTicket[] }
       >('/maintenance').catch(() => []),
       apiRequest<TenantNoticeItem[] | { notices?: TenantNoticeItem[] }>(
         '/notices',
@@ -94,14 +98,12 @@ export async function fetchTenantDashboardData(): Promise<TenantDashboardData> {
   const allPayments = paymentsRes?.payments ?? [];
   const allTickets = Array.isArray(ticketsRes)
     ? ticketsRes
-    : ticketsRes?.tickets ?? [];
+    : ticketsRes?.data ?? [];
   const allNotices = Array.isArray(noticesRes)
     ? noticesRes
     : noticesRes?.notices ?? [];
 
-  const activeTickets = allTickets.filter(
-    (t) => t.status === 'open' || t.status === 'in_progress',
-  );
+  const activeTickets = allTickets.filter((t) => t.status !== 'resolved');
 
   const { daysLeft, progressPercent } = computeLeaseMetrics(
     activeTenancy?.start_date,
@@ -138,3 +140,164 @@ export async function fetchTenantDashboardData(): Promise<TenantDashboardData> {
           : 0,
   };
 }
+
+export async function fetchTenantTickets(): Promise<TenantMaintenanceTicket[]> {
+  const res = await apiRequest<
+    TenantMaintenanceTicket[] | { data?: TenantMaintenanceTicket[] }
+  >('/maintenance');
+  return Array.isArray(res) ? res : res?.data ?? [];
+}
+
+export async function fetchTenantTicketDetail(
+  ticketId: number,
+): Promise<TenantMaintenanceTicket> {
+  const res = await apiRequest<
+    TenantMaintenanceTicket | { data?: TenantMaintenanceTicket }
+  >(`/maintenance/${ticketId}`);
+  return 'data' in res && res.data ? res.data : (res as TenantMaintenanceTicket);
+}
+
+export async function createTenantTicket(payload: {
+  propertyId: number;
+  unitId?: number;
+  title: string;
+  description: string;
+  category: MaintenanceCategory;
+  urgency: MaintenanceUrgency;
+}): Promise<TenantMaintenanceTicket> {
+  const res = await apiRequest<
+    TenantMaintenanceTicket | { data?: TenantMaintenanceTicket }
+  >('/maintenance', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return 'data' in res && res.data ? res.data : (res as TenantMaintenanceTicket);
+}
+
+export async function confirmTicketResolution(
+  ticketId: number,
+): Promise<TenantMaintenanceTicket> {
+  const res = await apiRequest<
+    TenantMaintenanceTicket | { data?: TenantMaintenanceTicket }
+  >(`/maintenance/${ticketId}/confirm`, {
+    method: 'POST',
+  });
+  return 'data' in res && res.data ? res.data : (res as TenantMaintenanceTicket);
+}
+
+export async function reopenTenantTicket(
+  ticketId: number,
+  reason: string,
+): Promise<TenantMaintenanceTicket> {
+  const res = await apiRequest<
+    TenantMaintenanceTicket | { data?: TenantMaintenanceTicket }
+  >(`/maintenance/${ticketId}/reopen`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+  return 'data' in res && res.data ? res.data : (res as TenantMaintenanceTicket);
+}
+
+export async function fetchTenantPaymentsLedger(): Promise<{
+  payments: TenantPaymentItem[];
+  settlementAccounts: SettlementAccountItem[];
+}> {
+  const [payRes, acctRes] = await Promise.all([
+    apiRequest<{ payments?: TenantPaymentItem[] }>('/payments').catch(() => ({
+      payments: [],
+    })),
+    apiRequest<{ settlementAccounts?: SettlementAccountItem[] }>(
+      '/settlement-accounts',
+    ).catch(() => ({ settlementAccounts: [] })),
+  ]);
+
+  return {
+    payments: payRes?.payments ?? [],
+    settlementAccounts: acctRes?.settlementAccounts ?? [],
+  };
+}
+
+export async function initiateTenantPaymentProof(payload: {
+  tenancyId?: number;
+  amount: number;
+  category: string;
+  channel?: string;
+}): Promise<{
+  payment: TenantPaymentItem;
+  settlementAccount: SettlementAccountItem | null;
+}> {
+  const res = await apiRequest<{
+    payment: TenantPaymentItem;
+    checkout?: { settlementAccount?: SettlementAccountItem | null };
+  }>('/payments/checkout/initiate', {
+    method: 'POST',
+    body: JSON.stringify({
+      tenancy_id: payload.tenancyId,
+      amount: payload.amount,
+      category: payload.category,
+      channel: payload.channel || 'paystack_transfer',
+    }),
+  });
+
+  return {
+    payment: res.payment,
+    settlementAccount: res.checkout?.settlementAccount ?? null,
+  };
+}export async function fetchTenantProfile(): Promise<TenantProfileData> {
+  const [meRes, tenanciesRes] = await Promise.all([
+    apiRequest<{
+      user?: {
+        id?: number;
+        firstName?: string;
+        lastName?: string;
+        fullName?: string;
+        email?: string;
+        phone?: string;
+        nextOfKinName?: string;
+        nextOfKinPhone?: string;
+        emergencyContactName?: string;
+        emergencyContactPhone?: string;
+        kycStatus?: string;
+        estateTitle?: string | null;
+      };
+    }>('/auth/me').catch(() => null),
+    apiRequest<{ tenancies?: TenantTenancyItem[] }>(
+      '/tenancies?status=active',
+    ).catch(() => ({ tenancies: [] })),
+  ]);
+
+  const u = meRes?.user;
+  const activeTenancy = tenanciesRes?.tenancies?.[0] ?? null;
+
+  const fullName =
+    u?.fullName ||
+    [u?.firstName, u?.lastName].filter(Boolean).join(' ') ||
+    'Tenant';
+
+  const unitSummary = activeTenancy
+    ? `${activeTenancy.unit_number}, ${activeTenancy.property_name}`
+    : 'No active unit assigned';
+
+  const managedBy = u?.estateTitle
+    ? `Managed by ${u.estateTitle}.`
+    : activeTenancy?.property_name
+      ? `Managed by ${activeTenancy.property_name} Management.`
+      : 'Managed via RentCheck.';
+
+  return {
+    id: Number(u?.id ?? 0),
+    fullName,
+    email: u?.email || '—',
+    phone: u?.phone || 'Not provided',
+    tenantCode: activeTenancy?.agreement_ref || 'Pending Assignment',
+    emergencyContactName:
+      u?.emergencyContactName || u?.nextOfKinName || 'Not provided',
+    emergencyContactPhone:
+      u?.emergencyContactPhone || u?.nextOfKinPhone || 'Not provided',
+    kycVerified: true,
+    unitSummary,
+    managedBy,
+    tenancy: activeTenancy,
+  };
+}
+

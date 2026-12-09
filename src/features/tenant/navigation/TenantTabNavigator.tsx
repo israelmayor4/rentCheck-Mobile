@@ -5,6 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { TenantTabParamList } from '../types/tenant.types';
 import { TenantHomeScreen } from '../screens/TenantHomeScreen';
+import { TenantMaintenanceNavigator } from './TenantMaintenanceNavigator'
+import { TenantPaymentsNavigator } from './TenantPaymentsNavigator';
+
+import { TenantProfileNavigator } from './TenantProfileNavigator';
 
 const Tab = createBottomTabNavigator<TenantTabParamList>();
 
@@ -68,17 +72,17 @@ export const TenantTabNavigator: React.FC = () => {
       />
       <Tab.Screen
         name="TenantPayments"
-        component={PaymentsPlaceholder}
+        component={TenantPaymentsNavigator}
         options={{ tabBarLabel: 'Payments' }}
       />
       <Tab.Screen
         name="TenantMaintenance"
-        component={MaintenancePlaceholder}
+        component={TenantMaintenanceNavigator}
         options={{ tabBarLabel: 'Maintenance' }}
       />
       <Tab.Screen
         name="TenantProfile"
-        component={ProfilePlaceholder}
+        component={TenantProfileNavigator}
         options={{ tabBarLabel: 'Profile' }}
       />
     </Tab.Navigator>

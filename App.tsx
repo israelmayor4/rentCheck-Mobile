@@ -57,10 +57,21 @@ const DASHBOARD_ROUTES = new Set([
   'TenantPayments',
   'TenantMaintenance',
   'TenantProfile',
+  // Nested Tenant stack routes:
+  'MaintenanceList',
+  'TicketDetail',
+  'PaymentsHome',
+  'PaymentObligationDetail',
+  'UploadPaymentReceipt',
+  'ReviewPaymentEvidence',
+  'ReceiptSubmitted',
+  'PaymentReceiptDetail',
+  'ProfileHome',
+  'AccountSettings',
 ]);
 
 export default function App() {
-  const [flow, setFlow] = useState<'tenant' | 'caretaker'>('caretaker');
+  const [flow, setFlow] = useState<'tenant' | 'caretaker'>('tenant');
   const [currentRouteName, setCurrentRouteName] = useState<string | undefined>();
   const navigationRef = useNavigationContainerRef<any>();
 
