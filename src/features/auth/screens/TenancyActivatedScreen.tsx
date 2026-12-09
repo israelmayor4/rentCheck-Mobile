@@ -3,6 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthOnboardingStackParamList } from '../types/inviteOnboarding.types';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
+import { CommonActions } from '@react-navigation/native';
 
 type Props = NativeStackScreenProps<
   AuthOnboardingStackParamList,
@@ -10,6 +14,8 @@ type Props = NativeStackScreenProps<
 >;
 
 export function TenancyActivatedScreen({ route }: Props) {
+  const stackNav =
+    useNavigation<NativeStackNavigationProp<AuthOnboardingStackParamList>>();
   const { invitation } = route.params;
   const firstName = invitation.tenantFullName.split(' ')[0] || 'Tenant';
 
@@ -53,11 +59,11 @@ export function TenancyActivatedScreen({ route }: Props) {
         <Pressable
     style={styles.primaryButton}
     onPress={() =>
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'TenantDashboard' }],
-      })
-    }
+  stackNav.reset({
+    index: 0,
+    routes: [{ name: 'TenantDashboard' }],
+  })
+}
   >
     <Text style={styles.primaryButtonText}>
       Go to My Tenant Dashboard  ›

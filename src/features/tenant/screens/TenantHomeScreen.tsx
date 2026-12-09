@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -93,6 +94,7 @@ export function TenantHomeScreen({ navigation }: any) {
   const [data, setData] = useState<TenantDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [infoModal, setInfoModal] = useState<'property' | 'tenancy' | null>(null);
 
   const loadDashboard = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
@@ -129,7 +131,7 @@ export function TenantHomeScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.darkGreen} />
+      <StatusBar barStyle="light-content" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -230,39 +232,17 @@ export function TenantHomeScreen({ navigation }: any) {
             <View style={styles.tenancyActions}>
               <Pressable
                 style={styles.tenancyButton}
-                onPress={() =>
-                  Alert.alert(
-                    tenancy?.property_name || 'Property Details',
-                    tenancy
-                      ? `${tenancy.unit_number}${tenancy.unit_type ? ` (${tenancy.unit_type})` : ''}\n${tenancy.property_address}`
-                      : 'No property details available.',
-                  )
-                }
+                onPress={() => setInfoModal('property')}
               >
-                <Ionicons
-                  name="business-outline"
-                  size={15}
-                  color={COLORS.brightGreen}
-                />
+                <Ionicons name="business-outline" size={15} color={COLORS.brightGreen} />
                 <Text style={styles.tenancyButtonText}>Property Details</Text>
               </Pressable>
 
               <Pressable
                 style={styles.tenancyButton}
-                onPress={() =>
-                  Alert.alert(
-                    'Tenancy Information',
-                    tenancy
-                      ? `Agreement Ref: ${tenancy.agreement_ref}\nAnnual Rent: ${formatNaira(tenancy.rent_amount)}\nService Charge: ${formatNaira(tenancy.service_charge)}\nCaution Deposit: ${formatNaira(tenancy.caution_deposit)}`
-                      : 'No active tenancy details available.',
-                  )
-                }
+                onPress={() => setInfoModal('tenancy')}
               >
-                <Ionicons
-                  name="documents-outline"
-                  size={15}
-                  color={COLORS.brightGreen}
-                />
+                <Ionicons name="documents-outline" size={15} color={COLORS.brightGreen} />
                 <Text style={styles.tenancyButtonText}>Tenancy Info</Text>
               </Pressable>
             </View>
@@ -315,7 +295,7 @@ export function TenantHomeScreen({ navigation }: any) {
                     style={[
                       styles.outstanding,
                       (data?.outstandingBalance ?? 0) > 0 &&
-                        styles.outstandingDue,
+                      styles.outstandingDue,
                     ]}
                   >
                     {formatNaira(data?.outstandingBalance ?? 0)}
@@ -561,7 +541,62 @@ export function TenantHomeScreen({ navigation }: any) {
             </View>
           </View>
         )}
+
+        <Modal
+  visible={infoModal !== null}
+  transparent
+  animationType="fade"
+  onRequestClose={() => setInfoModal(null)}
+>
+  <View style={styles.modalBackdrop}>
+    <View style={styles.modalCard}>
+      <Text style={styles.modalTitle}>
+        {infoModal === 'property' ? 'Property Details' : 'Tenancy Information'}
+      </Text>
+
+      {!tenancy ? (
+        <Text style={styles.modalText}>
+          No active tenancy is linked to this account yet.
+        </Text>
+      ) : infoModal === 'property' ? (
+        <>
+          <Text style={styles.modalText}>Property: {tenancy.property_name}</Text>
+          <Text style={styles.modalText}>
+            Unit: {tenancy.unit_number}
+            {tenancy.unit_type ? ` (${tenancy.unit_type})` : ''}
+          </Text>
+          <Text style={styles.modalText}>Address: {tenancy.property_address}</Text>
+        </>
+      ) : (
+        <>
+          <Text style={styles.modalText}>Agreement Ref: {tenancy.agreement_ref}</Text>
+          <Text style={styles.modalText}>
+            Lease Period: {formatShortDate(tenancy.start_date)} – {formatShortDate(tenancy.end_date)}
+          </Text>
+          <Text style={styles.modalText}>
+            Annual Rent: {formatNaira(tenancy.rent_amount)}
+          </Text>
+          <Text style={styles.modalText}>
+            Service Charge: {formatNaira(tenancy.service_charge)}
+          </Text>
+          <Text style={styles.modalText}>
+            Caution Deposit: {formatNaira(tenancy.caution_deposit)}
+          </Text>
+        </>
+      )}
+
+      <Pressable
+        style={[styles.payButton, { marginTop: 14, flex: undefined }]}
+        onPress={() => setInfoModal(null)}
+      >
+        <Text style={styles.payButtonText}>Close</Text>
+      </Pressable>
+    </View>
+  </View>
+</Modal>
       </ScrollView>
+
+      
     </SafeAreaView>
   );
 }
@@ -1094,5 +1129,28 @@ const styles = StyleSheet.create({
     color: '#89958D',
     fontSize: 11,
     lineHeight: 16,
+  },
+
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 14,
+    padding: 18,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.darkGreen,
+    marginBottom: 10,
+  },
+  modalText: {
+    fontSize: 13,
+    color: COLORS.text,
+    marginBottom: 6,
   },
 });
